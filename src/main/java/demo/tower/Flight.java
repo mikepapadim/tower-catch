@@ -46,7 +46,7 @@ final class Flight {
     static final int MISSED = 2;
     static final int TOWER = 3;
     static final int GROUND = 4;
-    static final int LOST = 5; // turned over, or took too long
+    static final int LOST = 5; // turned over, broke in the air, or took too long
 
     // what the pilot asks for
     static final int ASK_THRUST = 0; // in engines at full power
@@ -111,6 +111,8 @@ final class Flight {
     static final float CATCH_DOWN = 3; // m/s
     static final float CATCH_TILT = 0.07f; // 4 degrees
     static final float CATCH_ROLL = 0.17f; // 10 degrees
+
+    static final float BREAKS = 60_000; // Pa of air from the side, more than the hull can take, guess
 
     private static final float SPIN_NORTH = 6.554e-5f; // the turning Earth at 26 degrees north
     private static final float SPIN_UP = 3.197e-5f;
@@ -312,6 +314,9 @@ final class Flight {
         s[QY] = ny * one1;
         s[QZ] = nz * one1;
         s[TIME] += STEP;
+        if (half * speed * across > BREAKS) {
+            s[END] = LOST;
+        }
     }
     // end::step[]
 
@@ -361,7 +366,7 @@ final class Flight {
         float pz = s[Z] + up * nz;
         float low = s[X] - (FINS - up) * nx;
         float foot = s[Z] - (FINS - up) * nz;
-        if (nz < 0.5f || s[TIME] > 150) {
+        if (s[END] != 0 || nz < 0.5f || s[TIME] > 150) {
             s[END] = LOST;
         } else if (foot < TOWER_TOP && (inTower(px, s[Y] + up * ny) || inTower(s[X], s[Y]) || inTower(low, s[Y] - (FINS - up) * ny))) {
             s[END] = TOWER;

@@ -58,13 +58,28 @@ final class Weather {
         group(day, works, Flight.LIVE_3, 3);
     }
 
+    private static final int[] ORDER = {0, 1, 2, 3, 8, 5, 10, 4, 9, 6, 11, 7, 12}; // those that lie opposite come one after the other
+
+    /** Which of the 13 burn when so many are asked for. */
+    static boolean[] burning(boolean[] works, int size) {
+        var burn = new boolean[13];
+        int count = 0;
+        for (int i : ORDER) {
+            if (works[i] && count < size) {
+                burn[i] = true;
+                count++;
+            }
+        }
+        return burn;
+    }
+
     private static void group(float[] day, boolean[] works, int at, int size) {
-        int[] order = {0, 1, 2, 3, 8, 5, 10, 4, 9, 6, 11, 7, 12}; // those that lie opposite come one after the other
+        boolean[] burn = burning(works, size);
         int count = 0;
         double x = 0;
         double y = 0;
-        for (int i : order) {
-            if (works[i] && count < size) {
+        for (int i : ORDER) { // the order decides the last digit of the sum
+            if (burn[i]) {
                 double angle = Math.toRadians(i < 3 ? ANGLES[i] : 36 * (i - 3));
                 double far = i < 3 ? 1 : 2.7;
                 x += far * Math.cos(angle);
@@ -77,21 +92,36 @@ final class Weather {
         day[at + 2] = count == 0 ? 0 : (float) (y / count);
     }
 
-    /** Where the pilot takes over: about 25 km up, falling at a kilometre a second, and not quite on the way to the tower. */
+    /** The end of the way back without wind: 25 km up and 8 km out over the sea. */
+    private static final Ascent.Moment BOOK = Ascent.fly(Ascent.BOOK, Ascent.HANDOVER).booster().getLast();
+
+    /** Where the pilot takes over: near where the plan says, but not quite, and not quite as fast. */
     static float[] arrival(SplittableRandom dice) {
+        var s = start(BOOK);
+        s[Flight.X] += 250 * (float) dice.nextGaussian();
+        s[Flight.Y] += 250 * (float) dice.nextGaussian();
+        s[Flight.VX] += 6 * (float) dice.nextGaussian();
+        s[Flight.VY] += 6 * (float) dice.nextGaussian();
+        s[Flight.VZ] += 12 * (float) dice.nextGaussian();
+        s[Flight.WX] = 0.01f * (float) dice.nextGaussian();
+        s[Flight.WY] = 0.01f * (float) dice.nextGaussian();
+        s[Flight.FUEL] += 3000 * (float) dice.nextGaussian();
+        return s;
+    }
+
+    /** The state of the pilot's flight from a moment of the way back. */
+    static float[] start(Ascent.Moment m) {
         var s = new float[Flight.STATE];
-        s[Flight.X] = 950 + 250 * (float) dice.nextGaussian(); // from the sea
-        s[Flight.Y] = 250 * (float) dice.nextGaussian();
-        s[Flight.Z] = 25_000;
-        s[Flight.VX] = -25 + 5 * (float) dice.nextGaussian();
-        s[Flight.VY] = 5 * (float) dice.nextGaussian();
-        s[Flight.VZ] = -1080 + 25 * (float) dice.nextGaussian();
-        double lean = 0.03 * dice.nextGaussian();
-        double way = dice.nextDouble() * 2 * Math.PI;
-        s[Flight.QW] = (float) Math.cos(lean / 2);
-        s[Flight.QX] = (float) (Math.sin(lean / 2) * Math.cos(way));
-        s[Flight.QY] = (float) (Math.sin(lean / 2) * Math.sin(way));
-        s[Flight.FUEL] = 78_000 + 3000 * (float) dice.nextGaussian();
+        for (int k = 0; k < 3; k++) {
+            s[Flight.X + k] = (float) m.p()[k];
+            s[Flight.VX + k] = (float) m.v()[k];
+        }
+        double[] n = m.nose(); // the shortest turn from upright to there
+        double w = Math.sqrt((1 + n[2]) / 2);
+        s[Flight.QW] = (float) w;
+        s[Flight.QX] = (float) (-n[1] / (2 * w));
+        s[Flight.QY] = (float) (n[0] / (2 * w));
+        s[Flight.FUEL] = (float) m.fuel();
         return s;
     }
 }

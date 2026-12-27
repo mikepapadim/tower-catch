@@ -32,9 +32,10 @@ final class Pilot {
     static final int FALL_HOLD = 20;
     static final int FALL_CALM = 21;
     static final int TOUCH = 22; // m/s
-    static final int COUNT = 23;
-    static final float[] NUMBERS = {0.8286f, 1.551f, 261.7f, 0.3994f, 1.765f, 1.680f, 0.07428f, 1324, 0.4058f, 0.1986f, 1.475f, 0.2020f, 0.6232f, 0.05704f, 0.2162f, 0.004775f,
-            1.668f, 2.541f, 75.73f, 1.194f, 9.230f, 5.930f, 1.432f};
+    static final int HULL = 23; // how much of what the hull can take it uses
+    static final int COUNT = 24;
+    static final float[] NUMBERS = {0.8847f, 1.328f, 503.4f, 0.7382f, 2.265f, 1.940f, 0.03490f, 648.9f, 0.4761f, 0.2491f, 1.070f, 0.2043f,
+            0.7828f, 0.07382f, 0.6280f, 0.01444f, 2.376f, 4.454f, 109.8f, 1.591f, 9.641f, 10.12f, 0.7635f, 1.075f};
 
     private Pilot() {
     }
@@ -98,9 +99,10 @@ final class Pilot {
         float most;
         if (s[Flight.RING] == 0) {
             float left = TornadoMath.max((height - n[FALL_TO]) / TornadoMath.max(down, 50), 4);
-            sx = n[FALL_HOLD] * (aim - px - s[Flight.VX] * left) / (left * left) + (n[FALL_HOLD] - n[FALL_CALM]) * s[Flight.VX] / left;
-            sy = n[FALL_HOLD] * (-py - s[Flight.VY] * left) / (left * left) + (n[FALL_HOLD] - n[FALL_CALM]) * s[Flight.VY] / left;
-            most = n[FALL_LEAN];
+            float bent = TornadoMath.max(1 - 4.9f * left / TornadoMath.max(down, 50), 0.3f); // it falls ever steeper, so it does not come as far
+            sx = n[FALL_HOLD] * (aim - px - s[Flight.VX] * left * bent) / (left * left) + (n[FALL_HOLD] - n[FALL_CALM]) * s[Flight.VX] / left;
+            sy = n[FALL_HOLD] * (-py - s[Flight.VY] * left * bent) / (left * left) + (n[FALL_HOLD] - n[FALL_CALM]) * s[Flight.VY] / left;
+            most = TornadoMath.min(n[FALL_LEAN], n[HULL] * Flight.BREAKS / (dynamic + 1)); // the hull must hold
         } else {
             float hold = s[Flight.THRUST] > 6 ? n[HOLD_13] : n[HOLD_3];
             float calm = s[Flight.THRUST] > 6 ? n[CALM_13] : n[CALM_3];
@@ -134,7 +136,26 @@ final class Pilot {
             ty = burns ? part * wy : calmY + part * wy;
         }
 
-        // turning
+        turn(s, day, n, ask, tx, ty);
+    }
+    // end::classic[]
+
+    // tag::turn[]
+    /** Turns the nose to where its x and y are tx and ty. */
+    static void turn(float[] s, float[] day, float[] n, float[] ask, float tx, float ty) {
+        float middle = Flight.middle(day[Flight.DRY], s[Flight.FUEL]);
+        float z = s[Flight.Z];
+        float w = s[Flight.QW];
+        float x = s[Flight.QX];
+        float y = s[Flight.QY];
+        float q = s[Flight.QZ];
+        float nx = 2 * (x * q + w * y);
+        float ny = 2 * (y * q - w * x);
+        float nz = 1 - 2 * (x * x + y * y);
+        float up = Flight.FINS - middle;
+        float down = -s[Flight.VZ];
+        float half = 0.5f * Flight.density(z);
+        float engine = Flight.ENGINE_VACUUM - Flight.ENGINE_AIR * Flight.pressure(z);
         float ex = ny - nz * ty;
         float ey = nz * tx - nx;
         float ez = nx * ty - ny * tx;
@@ -161,7 +182,20 @@ final class Pilot {
         float roll = 2 * (x * y + w * q);
         ask[Flight.ASK_ROLL] = Flight.limit(-3 * roll - 4 * s[Flight.WZ]);
     }
-    // end::classic[]
+    // end::turn[]
+
+    /** A person says how much thrust and where to; the computer on board holds the lean, as in every rocket. @param x from -1 to 1 */
+    static void yours(float[] s, float[] day, float[] n, float[] ask, float thrust, float x, float y) {
+        float down = TornadoMath.max(-s[Flight.VZ], 1);
+        float half = 0.5f * Flight.density(s[Flight.Z]) * down * down;
+        boolean burns = s[Flight.THRUST] * 2_452_000 > half * Flight.FACE * 2;
+        float speed = TornadoMath.max(down, 30);
+        // with the engines off the air pushes to the other side
+        float tx = burns ? 0.16f * x : -s[Flight.VX] / speed - 0.12f * x;
+        float ty = burns ? 0.16f * y : -s[Flight.VY] / speed - 0.12f * y;
+        turn(s, day, n, ask, tx, ty);
+        ask[Flight.ASK_THRUST] = thrust;
+    }
 
     private static float clamp(float value, float most) {
         return TornadoMath.min(TornadoMath.max(value, -most), most);

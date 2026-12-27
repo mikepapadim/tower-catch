@@ -110,7 +110,14 @@
                 <targetPath>code</targetPath>
                 <includes>
                     <include>Flight.java</include>
+                    <include>Fleet.java</include>
+                    <include>Futures.java</include>
+                    <include>Brain.java</include>
                     <include>Pilot.java</include>
+                    <include>Picture.java</include>
+                    <include>Shapes.java</include>
+                    <include>Air.java</include>
+                    <include>Eye.java</include>
                 </includes>
             </resource>
         </resources>

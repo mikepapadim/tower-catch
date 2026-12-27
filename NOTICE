@@ -6,3 +6,15 @@ Font
 ----
 Figtree, Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree), under the SIL Open Font License 1.1
 (https://openfontlicense.org).
+
+Stars
+-----
+src/main/resources/stars.bin holds positions, brightness and colours of 15,597 stars, taken from the HYG database v4.4 by David Nash
+(https://codeberg.org/astronexus/hyg). It is under the Creative Commons Attribution-ShareAlike 4.0 licence
+(https://creativecommons.org/licenses/by-sa/4.0/), and so is this extract; the Apache licence does not cover it. Changes: only stars up to
+magnitude 7, rounded, in a binary form.
+
+Milky Way
+---------
+src/main/resources/milkyway.jpg is a smaller copy of Deep Star Maps 2020, NASA/Goddard Space Flight Center Scientific Visualization Studio, with
+Gaia DR2 data from ESA/Gaia/DPAC (https://svs.gsfc.nasa.gov/4851). NASA does not endorse this project.

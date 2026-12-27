@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tower Catch</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: Figtree; src: url(figtree.woff2) format("woff2"); font-weight: 400 800; }
+:root { color-scheme: dark; --glass: #0c1018c9; --raised: #ffffff14; --text: #f5f6f8; --dim: #b4bccb; --hot: #ffad5c; --good: #7fe0b0; --bad: #ff8f7d; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; overflow: hidden; background: #06080d; color: var(--text); font: 15px/1.45 Figtree, system-ui, sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; } #picture { object-fit: cover; cursor: grab; touch-action: none; } #picture:active { cursor: grabbing; } #over { pointer-events: none; }
+button, input, select { font: inherit; color: inherit; border: 0; background: var(--raised); border-radius: 10px; }
+button { cursor: pointer; padding: 8px 13px; font-weight: 600; } button:hover { background: #ffffff26; } button:disabled { opacity: .45; cursor: default; }
+button[aria-pressed=true] { background: var(--hot); color: #2a1500; }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+.glass { position: fixed; background: var(--glass); backdrop-filter: blur(14px); border-radius: 18px; padding: 16px 18px; }
+#plan { top: 20px; left: 20px; width: min(330px, calc(100vw - 40px)); }
+h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+#plan p { margin: 4px 0 12px; color: var(--dim); }
+.main { background: var(--hot); color: #2a1500; font-weight: 800; } .main:hover { background: #ffbf80; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; } .row button { flex: 1; white-space: nowrap; }
+.dials { display: grid; grid-template-columns: auto 1fr 74px; gap: 9px 11px; align-items: center; margin: 14px 0; } .dials label { color: var(--dim); } .dials output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#date { grid-column: 2 / 4; padding: 6px 10px; }
+input[type=range] { appearance: none; height: 6px; border-radius: 6px; width: 100%; cursor: pointer; } input[type=range]::-webkit-slider-thumb { appearance: none; width: 19px; height: 19px; border-radius: 50%; background: var(--hot); } input[type=range]::-moz-range-thumb { width: 19px; height: 19px; border: 0; border-radius: 50%; background: var(--hot); }
+#hour { background: linear-gradient(90deg, #17213e 26%, #d9814b 30%, #90bbe4 38% 66%, #d9814b 74%, #17213e 79%); }
+#pilot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+#story { top: 20px; right: 20px; width: min(330px, calc(100vw - 40px)); }
+#stage { font-size: 20px; font-weight: 800; letter-spacing: -.01em; } #stage.bad { color: var(--bad); }
+#odds { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; } #odds b { flex: none; font-size: 36px; font-weight: 800; letter-spacing: -.03em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; } #odds span { color: var(--dim); line-height: 1.25; }
+ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; max-height: 34vh; overflow: hidden; } li { display: grid; grid-template-columns: 44px 1fr; } li time { color: var(--dim); font-variant-numeric: tabular-nums; } li:last-child { font-weight: 600; }
+#end { margin-top: 12px; padding-top: 11px; border-top: 1px solid #ffffff1c; } #end strong { display: block; } #end.good strong { color: var(--good); } #end.bad strong { color: var(--bad); } #end .row { margin-top: 9px; }
+#board { bottom: 20px; left: 50%; translate: -50%; display: grid; grid-template-columns: 116px repeat(4, minmax(94px, auto)); gap: 4px 22px; align-items: center; padding: 12px 22px 12px 14px; }
+#board > div b { display: block; font-size: 25px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; } #board > div span { color: var(--dim); font-size: 14px; }
+#engines { width: 116px; height: 116px; } #engines circle { fill: #ffffff1f; transition: fill .15s; } #engines .on { fill: #ffd9a8; } #engines .x { fill: var(--bad); } #engines .can { cursor: pointer; stroke: #ffffff55; stroke-width: .12; } #engines .can:hover { stroke: #fff; }
+#fuel { height: 5px; border-radius: 5px; background: var(--raised); overflow: hidden; margin-top: 4px; } #fuel i { display: block; height: 100%; background: var(--hot); }
+#views { bottom: 20px; right: 20px; padding: 10px; display: grid; gap: 6px; } #views .row { flex-wrap: nowrap; }
+#keys { bottom: 172px; left: 50%; translate: -50%; padding: 11px 18px; text-align: center; } #keys kbd { font: inherit; font-weight: 700; background: var(--raised); border-radius: 6px; padding: 1px 7px; }
+#foot { position: fixed; bottom: 8px; left: 20px; width: 330px; font-size: 12.5px; line-height: 1.35; color: #ffffffb8; text-shadow: 0 0 5px #000; } #foot a { color: inherit; }
+#code { inset: 20px 20px 20px auto; width: min(820px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 10px; z-index: 2; background: #0c1018f5; } #code nav { display: flex; gap: 6px; flex-wrap: wrap; } #code pre { margin: 0; overflow: auto; flex: 1; font: 13px/1.5 ui-monospace, monospace; }
+@media (max-width: 1240px) { #views { bottom: 172px; } #foot { display: none; } }
+@media (max-width: 860px) { #plan .dials, #pilot, #plan p, #keys, #views, ol { display: none; } #story { top: auto; bottom: 176px; width: auto; left: 20px; padding: 10px 14px; } #board { grid-template-columns: 84px 1fr 1fr; width: calc(100vw - 40px); } #engines { width: 84px; height: 84px; grid-row: span 2; } #board > div b { font-size: 19px; } }
+</style>
+<canvas id="picture" width="1280" height="720" tabindex="0" aria-label="The flight. Drag to look around, wheel to come closer. Drag from the rocket to push it with a gust"></canvas>
+<canvas id="over" aria-hidden="true"></canvas>
+<section class="glass" id="plan">
+    <h1>Tower Catch</h1>
+    <p>Launch it, then catch it. Java flies and draws all of it.</p>
+    <div class="row"><button class="main" id="launch">Launch</button><button id="staging">Separation</button><button id="catch">Catch</button></div>
+    <div class="dials">
+        <label for="date">Day</label><input type="date" id="date" min="1950-01-01" max="2050-12-31">
+        <label for="hour">Hour</label><input type="range" id="hour" min="0" max="23.98" step="0.02"><output id="hour-out"></output>
+        <label for="wind">Wind</label><input type="range" id="wind" min="0" max="25" step="1"><output id="wind-out"></output>
+        <label for="from">From</label><input type="range" id="from" min="0" max="355" step="5"><output id="from-out"></output>
+        <label for="gusts">Gusts</label><input type="range" id="gusts" min="0" max="12" step="0.5"><output id="gusts-out"></output>
+    </div>
+    <div id="pilot"><button data-pilot="NETWORK">Neural network</button><button data-pilot="HAND">Pilot by hand</button><button data-go="yours" style="grid-column: 1 / 3">Fly it yourself, against the network</button></div>
+</section>
+<section class="glass" id="story">
+    <div id="stage" aria-live="polite">Starting</div>
+    <div id="odds" hidden><b id="chance"></b><span id="of"></span></div>
+    <ol id="events"></ol>
+    <div id="end" hidden><strong id="result"></strong><span id="rival"></span><div class="row"><button class="main" id="again">Again</button></div></div>
+</section>
+<div class="glass" id="keys" hidden><kbd>W</kbd> <kbd>S</kbd> thrust &nbsp; <kbd>A</kbd> <kbd>D</kbd> lean along the coast &nbsp; <kbd>Q</kbd> to the tower, <kbd>E</kbd> away from it</div>
+<div class="glass" id="board">
+    <svg id="engines" viewBox="-5 -5 10 10" role="img" aria-label="Engines"></svg>
+    <div><b id="clock">T-0:05</b><span id="pace"></span></div>
+    <div><b id="speed"></b><span>speed</span></div>
+    <div><b id="height"></b><span>height</span></div>
+    <div><b id="fuel-out"></b><span>fuel</span><div id="fuel"><i></i></div></div>
+</div>
+<div class="glass" id="views">
+    <div class="row" id="shots"><button data-shot="AUTO">Follow</button><button data-shot="CHASE">Beside</button><button data-shot="GROUND">Ground</button><button data-shot="TOWER">Tower</button><button data-shot="HULL">On board</button></div>
+    <div class="row"><button data-rate="-1">Auto</button><button data-rate="1">1×</button><button data-rate="0.25">¼×</button><button data-rate="0">Pause</button><button id="show" aria-pressed="false">Code</button></div>
+</div>
+<div id="foot"><span id="machine"></span><br>Not connected to SpaceX. Stars: <a href="https://codeberg.org/astronexus/hyg" target="_blank" rel="noopener">HYG</a>. Milky Way: <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">NASA</a>.</div>
+<section class="glass" id="code" hidden><nav></nav><pre tabindex="0"></pre></section>
+<script type="module">
+const $ = id => document.getElementById(id), canvas = $('picture'), pen = canvas.getContext('2d', {alpha: false}), over = $('over'), ink = over.getContext('2d'), DRAWN = new Uint8Array(1);
+let socket, waiting = null, trails = null, head = null, news = null, held = 0;
+const say = what => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(what));
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b), all = (what, from = document) => [...from.querySelectorAll(what)];
+
+function connect() {
+  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/flight`);
+  socket.binaryType = 'arraybuffer';
+  socket.onmessage = ({data}) => { if (typeof data === 'string') hear(JSON.parse(data)); else if (new DataView(data).getInt32(0, true) === 1) waiting = data; else trails = read(data); };
+  socket.onclose = () => { $('stage').textContent = 'The Java program has stopped'; $('stage').className = 'bad'; setTimeout(connect, 1500); };
+}
+function read(data) {
+  const v = new DataView(data), count = v.getInt32(4, true), points = v.getInt32(8, true), paths = [];
+  for (let i = 0, at = 12; i < count; i++) { paths.push({end: v.getFloat32(at, true), at: new Float32Array(data, at + 4, 3 * points)}); at += 4 + 12 * points; }
+  return paths;
+}
+
+// what the flight says
+const clock = t => { const s = Math.floor(Math.abs(t)); return `T${t < 0 ? '-' : '+'}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+let settings = null, shown = '';
+function hear(now) {
+  news = now;
+  if (now.end || now.chance === null) trails = null;
+  $('stage').textContent = now.stage; $('stage').className = '';
+  $('clock').textContent = clock(now.time);
+  $('pace').textContent = now.rate === '0.0' ? 'paused' : now.rate !== 'auto' ? (now.rate === '1.0' ? 'real time' : `${+now.rate}× speed`) : 'since liftoff';
+  $('speed').textContent = now.speed < 1000 ? `${now.speed.toFixed(now.speed < 10 ? 1 : 0)} m/s` : `${(now.speed / 1000).toFixed(2)} km/s`;
+  $('height').textContent = now.height < 2000 ? `${Math.round(now.height)} m` : `${(now.height / 1000).toFixed(1)} km`;
+  $('fuel-out').textContent = `${(now.fuel / 1000).toFixed(now.fuel < 1e5 ? 1 : 0)} t`;
+  $('fuel').firstElementChild.style.width = `${100 * now.fuel / (now.time < 200 ? 3650e3 : 100e3)}%`;
+  [...now.lit].forEach((c, i) => { const e = dots[i]; e.classList.toggle('on', c === '1'); e.classList.toggle('x', !now.settings.works[i] && i < 13 && c !== '1'); });
+  const text = JSON.stringify(now.events);
+  if (text !== shown) {
+    shown = text;
+    $('events').replaceChildren(...now.events.slice(-9).map(e => { const li = document.createElement('li'), t = document.createElement('time'), s = document.createElement('span'); t.textContent = clock(e.time).slice(2); s.textContent = e.what; li.append(t, s); return li; }));
+  }
+  $('odds').hidden = now.chance === null || !!now.end;
+  if (now.chance !== null) {
+    $('chance').textContent = now.chance > .9995 ? '100%' : `${(100 * now.chance).toFixed(now.chance > .99 || now.chance < .01 ? 1 : 0)}%`;
+    $('of').textContent = `${now.settings.pilot === 'YOU' ? 'if the network took over now' : 'of 4,096 possible futures end in the arms'}`;
+  }
+  $('end').hidden = !now.end; $('end').className = now.end === 1 ? 'good' : 'bad';
+  $('result').textContent = now.result; $('rival').textContent = now.rival && `The network, from the same place in the same wind: ${now.rival[0].toLowerCase()}${now.rival.slice(1)}`;
+  $('keys').hidden = now.settings.pilot !== 'YOU' || !!now.end;
+  if (performance.now() - held > 600) { // not while someone moves them
+    settings = now.settings;
+    if (document.activeElement !== $('date')) $('date').value = now.when;
+    $('hour').value = now.hour; $('wind').value = settings.wind; $('from').value = settings.from; $('gusts').value = settings.gusts; labels();
+  }
+  all('[data-pilot]').forEach(b => b.ariaPressed = String(b.dataset.pilot === now.settings.pilot));
+  document.querySelector('[data-go]').ariaPressed = String(now.settings.pilot === 'YOU');
+  all('[data-shot]').forEach(b => b.ariaPressed = String(b.dataset.shot === now.shot));
+  all('[data-rate]').forEach(b => b.ariaPressed = String(now.rate === 'auto' ? b.dataset.rate === '-1' : +b.dataset.rate === +now.rate));
+}
+function labels() {
+  const h = +$('hour').value, m = Math.round(h * 60) % 1440;
+  $('hour-out').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  $('hour').title = news ? `The Sun is ${Math.abs(news.sun).toFixed(0)}° ${news.sun < 0 ? 'below' : 'above'} the horizon. ${news.sky}` : '';
+  $('wind-out').textContent = `${$('wind').value} m/s`; $('from-out').textContent = WAYS[Math.round($('from').value / 45) % 8]; $('gusts-out').textContent = `${$('gusts').value} m/s`;
+}
+const change = more => { if (!settings) return; held = performance.now(); settings = {...settings, wind: +$('wind').value, from: +$('from').value, gusts: +$('gusts').value, ...more}; labels(); say({settings}); };
+for (const id of ['wind', 'from', 'gusts']) $(id).oninput = () => change();
+$('hour').oninput = $('date').oninput = () => { held = performance.now(); labels(); if ($('date').value) say({when: {date: $('date').value, hour: +$('hour').value}}); };
+all('[data-pilot]').forEach(b => b.onclick = () => change({pilot: b.dataset.pilot}));
+
+// 33 engines; the 13 in the middle land, and can be switched off
+const dots = [];
+for (let i = 0; i < 33; i++) {
+  const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), ring = i < 3 ? [0, 3, 1] : i < 13 ? [3, 10, 2.55] : [13, 20, 4.15], a = 2 * Math.PI * (i - ring[0]) / ring[1];
+  c.setAttribute('cx', ring[2] * Math.cos(a)); c.setAttribute('cy', -ring[2] * Math.sin(a)); c.setAttribute('r', i < 13 ? .62 : .55);
+  if (i < 13) {
+    c.classList.add('can'); c.setAttribute('tabindex', 0); c.setAttribute('role', 'button'); c.setAttribute('aria-label', `Landing engine ${i + 1}`);
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = 'Switch this engine off or on for the landing'; c.append(t);
+    c.onclick = () => change({works: settings.works.map((w, k) => k === i ? !w : w)}); c.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && c.onclick();
+  }
+  dots.push(c); $('engines').append(c);
+}
+
+// start again
+const go = from => { trails = null; Object.assign(view, {turn: 0, tilt: 0, near: 1}); stick.fill(0); say({go: from}); look(); };
+let began = 'launch';
+for (const id of ['launch', 'staging', 'catch']) $(id).onclick = () => go(began = id);
+document.querySelector('[data-go]').onclick = () => { go(began = 'yours'); canvas.focus(); };
+$('again').onclick = () => go(began);
+all('[data-rate]').forEach(b => b.onclick = () => say({rate: +b.dataset.rate}));
+
+// the camera
+const view = {shot: 'AUTO', turn: 0, tilt: 0, near: 1};
+const look = () => say({view});
+all('[data-shot]').forEach(b => b.onclick = () => { Object.assign(view, {shot: b.dataset.shot, turn: 0, tilt: 0, near: 1}); look(); });
+const fingers = new Map();
+let spread = 0, gust = null;
+const scale = () => Math.max(innerWidth / 1280, innerHeight / 720);
+function spot(x, y, z) { // from metres away from the eye to the window
+  const [f, r, u] = [10, 4, 7].map(k => x * head[k] + y * head[k + 1] + z * head[k + 2]);
+  if (f < 1) return null;
+  const s = scale() * 640 / head[13] / f;
+  return [innerWidth / 2 + r * s, innerHeight / 2 - .13 * 360 * scale() - u * s]; // SHIFT in Picture
+}
+canvas.onpointerdown = e => {
+  canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); spread = 0;
+  const at = head && spot(head[14], head[15], head[16]);
+  gust = fingers.size === 1 && news && news.chance !== null && !news.end && at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 85 ? {at, x: 0, y: 0} : null;
+};
+canvas.onpointermove = e => {
+  const before = fingers.get(e.pointerId);
+  if (!before) return;
+  const dx = e.clientX - before.clientX, dy = e.clientY - before.clientY;
+  fingers.set(e.pointerId, e);
+  if (gust) { gust.x += dx; gust.y += dy; return; }
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()], now = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (spread) view.near = clamp(view.near * spread / now, .25, 40);
+    spread = now;
+  } else { view.turn -= dx * .25; view.tilt = clamp(view.tilt + dy * .2, -60, 80); }
+  look();
+};
+canvas.onpointerup = canvas.onpointercancel = e => {
+  fingers.delete(e.pointerId); spread = 0;
+  if (gust && e.type === 'pointerup' && Math.hypot(gust.x, gust.y) > 12) { const [x, y] = wind(gust); say({push: [x, y]}); }
+  gust = null;
+};
+function wind(g) { // a drag to the side is a wind to that side; up is away from the eye
+  const flat = Math.hypot(head[10], head[11]) || 1, k = .16;
+  return [k * (g.x * head[4] - g.y * head[10] / flat), k * (g.x * head[5] - g.y * head[11] / flat)];
+}
+canvas.addEventListener('wheel', e => { e.preventDefault(); view.near = clamp(view.near * Math.exp(e.deltaY * .0011), .25, 40); look(); }, {passive: false});
+
+// the hands of a person
+const stick = [0, 0, 0], keys = new Set();
+addEventListener('keydown', e => { if (e.target.matches?.('input')) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k)) keys.add(k); if (e.key === 'Escape' && !$('code').hidden) $('show').click(); });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
+function hands(step) {
+  if (news?.settings.pilot !== 'YOU' || news.end) return;
+  const to = (is, want) => is + clamp(want - is, -step * 4, step * 4);
+  stick[0] = to(stick[0], keys.has('e') - keys.has('q')); stick[1] = to(stick[1], keys.has('d') - keys.has('a'));
+  stick[2] = clamp(stick[2] + step * 9 * (keys.has('w') - keys.has('s')), 0, 13);
+  if (!keys.has('w') && stick[2] < 1) stick[2] = 0;
+  say({stick});
+}
+
+// draw
+let last = performance.now();
+function frame(time) {
+  const step = Math.min((time - last) / 1000, .1); last = time;
+  hands(step);
+  if (waiting) {
+    head = [0, ...new Float32Array(waiting, 4, 16)];
+    pen.putImageData(new ImageData(new Uint8ClampedArray(waiting, 80), 1280, 720), 0, 0); waiting = null;
+    socket.readyState === WebSocket.OPEN && socket.send(DRAWN);
+    lines();
+  }
+  requestAnimationFrame(frame);
+}
+function lines() {
+  const sharp = Math.min(devicePixelRatio, 2);
+  if (over.width !== Math.round(innerWidth * sharp) || over.height !== Math.round(innerHeight * sharp)) { over.width = Math.round(innerWidth * sharp); over.height = Math.round(innerHeight * sharp); }
+  ink.setTransform(sharp, 0, 0, sharp, 0, 0); ink.clearRect(0, 0, innerWidth, innerHeight);
+  if (trails && news && !news.end) {
+    ink.lineWidth = 1.5; ink.lineJoin = 'round'; ink.globalCompositeOperation = 'lighter';
+    for (const path of trails) {
+      ink.strokeStyle = path.end === 1 ? '#7fe0b01c' : '#ff8f7d70'; ink.beginPath();
+      let pen = false;
+      for (let i = 0; i < path.at.length; i += 3) {
+        if (path.at[i + 2] > news.height + 40) continue; // behind it already
+        const p = spot(path.at[i] - head[1], path.at[i + 1] - head[2], path.at[i + 2] - head[3]);
+        if (!p) { pen = false; continue; }
+        pen ? ink.lineTo(...p) : ink.moveTo(...p); pen = true;
+      }
+      ink.stroke();
+    }
+    ink.globalCompositeOperation = 'source-over';
+  }
+  if (gust && Math.hypot(gust.x, gust.y) > 12) {
+    const [x, y] = gust.at, ex = x + gust.x, ey = y + gust.y, a = Math.atan2(gust.y, gust.x), v = Math.min(Math.hypot(...wind(gust)), 45);
+    ink.strokeStyle = ink.fillStyle = '#fff'; ink.lineWidth = 4; ink.lineCap = 'round'; ink.beginPath(); ink.moveTo(x, y); ink.lineTo(ex, ey); ink.moveTo(ex - 16 * Math.cos(a - .5), ey - 16 * Math.sin(a - .5)); ink.lineTo(ex, ey); ink.lineTo(ex - 16 * Math.cos(a + .5), ey - 16 * Math.sin(a + .5)); ink.stroke();
+    ink.font = '700 17px Figtree'; ink.fillText(`${v.toFixed(0)} m/s`, ex + 14, ey + 6);
+  }
+  if (news?.settings.pilot === 'YOU' && !news.end) { // how much thrust is asked for
+    const x = innerWidth / 2 + 250, y = innerHeight - 300, h = 120;
+    ink.fillStyle = '#0c1018c9'; ink.fillRect(x, y, 14, h); ink.fillStyle = '#ffad5c'; ink.fillRect(x, y + h * (1 - stick[2] / 13), 14, h * stick[2] / 13);
+  }
+}
+
+// the code
+const PARTS = {step: 'One step', kernel: 'The kernel', futures: 'Futures', think: 'The network', classic: 'Pilot by hand', rays: 'The rays', tower: 'The tower', look: 'The air', plan: 'The plan'};
+for (const [part, name] of Object.entries(PARTS)) { const b = document.createElement('button'); b.textContent = name; b.dataset.part = part; b.onclick = () => code(part); $('code').querySelector('nav').append(b); }
+{ const b = document.createElement('button'); b.textContent = 'Close'; b.onclick = () => $('show').click(); $('code').querySelector('nav').append(b); }
+async function code(part) {
+  for (const b of all('[data-part]')) b.ariaPressed = String(b.dataset.part === part);
+  $('code').querySelector('pre').textContent = await (await fetch(`/api/code/${part}`)).text(); $('code').querySelector('pre').scrollTop = 0;
+}
+$('show').onclick = () => { const on = $('code').hidden; $('code').hidden = !on; $('show').ariaPressed = String(on); if (on) code('step'); };
+async function machine() {
+  try {
+    const [s, now] = await Promise.all(['server', 'status'].map(async p => (await fetch(`/api/${p}`)).json()));
+    if (now.problem) { $('stage').textContent = `It cannot run here: ${now.problem}`; $('stage').className = 'bad'; }
+    $('machine').textContent = `${now.device || 'GPU starting'}${now.picture ? `: ${now.picture.toFixed(1)} ms a picture` : ''}${now.futures ? `, ${now.futures.toFixed(1)} ms for 4,096 landings` : ''}. Java ${s.java}, page after ${(s.startMillis / 1000).toFixed(2)} s${s.aotCache ? ' with a Leyden AOT cache' : ''}.`;
+  } catch { /* the socket tells when the server is gone */ }
+}
+window.__tower = {go, view, look, say, news: () => news};
+setInterval(machine, 1500); machine(); connect(); requestAnimationFrame(frame);
+</script>
+</html>
