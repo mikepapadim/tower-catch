@@ -1,0 +1,169 @@
+package demo.tower;
+
+import uk.ac.manchester.tornado.api.math.TornadoMath;
+
+/**
+ * Two pilots for the booster. One is written by hand, in the way that such controllers are usually built. The other is a neural network. Both see the
+ * same and ask for the same: neither knows the wind.
+ */
+final class Pilot {
+
+    // the numbers of the pilot by hand; a search over many flights chose them, see Tuning
+    static final int BRAKE = 0; // part of the full power that it plans with
+    static final int SOFT = 1; // m/s2, how the last metres slow down
+    static final int SOFT_FROM = 2; // m above the arms
+    static final int AHEAD = 3; // s, for the engines to follow
+    static final int HASTE_HIGH = 4;
+    static final int HASTE_LOW = 5;
+    static final int SLOPE = 6; // how it moves in from the far side
+    static final int FALL_TO = 7; // m above the arms: here it should be on the way already
+    static final int FALL_LEAN = 8;
+    static final int HOLD_13 = 9;
+    static final int CALM_13 = 10;
+    static final int HOLD_3 = 11;
+    static final int CALM_3 = 12;
+    static final int LEARN = 13; // the push of the wind
+    static final int LEAN = 14;
+    static final int LEAN_END = 15;
+    static final int TURN = 16;
+    static final int TURN_CALM = 17;
+    static final int ALL_UNTIL = 18; // m/s, 13 engines burn at least so long
+    static final int AIR_HELPS = 19;
+    static final int FALL_HOLD = 20;
+    static final int FALL_CALM = 21;
+    static final int TOUCH = 22; // m/s
+    static final int COUNT = 23;
+    static final float[] NUMBERS = {0.8286f, 1.551f, 261.7f, 0.3994f, 1.765f, 1.680f, 0.07428f, 1324, 0.4058f, 0.1986f, 1.475f, 0.2020f, 0.6232f, 0.05704f, 0.2162f, 0.004775f,
+            1.668f, 2.541f, 75.73f, 1.194f, 9.230f, 5.930f, 1.432f};
+
+    private Pilot() {
+    }
+
+    /** How fast it may fall at this height above the arms, so that the brakes still do. */
+    static float allowed(float height, float brake, float[] n) {
+        float low = TornadoMath.min(TornadoMath.max(height, 0), n[SOFT_FROM]);
+        float high = TornadoMath.max(height - n[SOFT_FROM], 0);
+        return TornadoMath.sqrt(n[TOUCH] * n[TOUCH] + 2 * n[SOFT] * low + 2 * brake * high);
+    }
+
+    // tag::classic[]
+    /** The one by hand: where should it be, so how should it speed up, so how should it lean, so what do fins and engines do. */
+    static void classic(float[] s, float[] day, float[] n, float[] ask) {
+        float mass = day[Flight.DRY] + s[Flight.FUEL];
+        float middle = Flight.middle(day[Flight.DRY], s[Flight.FUEL]);
+        float z = s[Flight.Z];
+        float w = s[Flight.QW];
+        float x = s[Flight.QX];
+        float y = s[Flight.QY];
+        float q = s[Flight.QZ];
+        float nx = 2 * (x * q + w * y);
+        float ny = 2 * (y * q - w * x);
+        float nz = 1 - 2 * (x * x + y * y);
+        float up = Flight.FINS - middle;
+        float px = s[Flight.X] + up * nx;
+        float py = s[Flight.Y] + up * ny;
+        float height = z + up * nz - Flight.ARMS;
+        float down = -s[Flight.VZ];
+        float speed = TornadoMath.sqrt(s[Flight.VX] * s[Flight.VX] + s[Flight.VY] * s[Flight.VY] + down * down);
+        float half = 0.5f * Flight.density(z);
+        float dynamic = half * speed * speed;
+        float drag = Flight.drag(speed / (20.0468f * TornadoMath.sqrt(Flight.temperature(z))));
+        float engine = Flight.ENGINE_VACUUM - Flight.ENGINE_AIR * Flight.pressure(z);
+        drag *= Flight.shield(s[Flight.THRUST] * engine, dynamic);
+
+        // down: brake late and hard with 13 engines, then slowly with three
+        float brake = n[BRAKE] * day[Flight.LIVE_13] * engine / mass - 9.8f;
+        if (s[Flight.RING] == 0) {
+            // the way it needs to stop, with the air helping
+            float air = n[AIR_HELPS] * half * Flight.FACE * drag / mass; // the jets will push most of it away
+            float soft = allowed(n[SOFT_FROM], brake, n);
+            float way = 0.5f / air * TornadoMath.log((brake + air * down * down) / (brake + air * soft * soft));
+            ask[Flight.ASK_THRUST] = height - n[SOFT_FROM] - 0.45f * down < way ? 13 : 0;
+        } else {
+            // the engines need time to follow, so look a moment ahead
+            float soon = n[AHEAD] * ((s[Flight.THRUST] * engine + dynamic * Flight.FACE * drag) / mass - 9.8f);
+            float later = down - soon;
+            float there = allowed(height - n[AHEAD] * (down - 0.5f * soon), brake, n);
+            float slow = (height > n[SOFT_FROM] ? brake : n[SOFT]) + (later - there) * (height > n[SOFT_FROM] ? n[HASTE_HIGH] : n[HASTE_LOW]);
+            ask[Flight.ASK_THRUST] = TornadoMath.max(mass * (9.8f + slow) - dynamic * Flight.FACE * drag, 0) / engine;
+            if (s[Flight.RING] == 13 && down > n[ALL_UNTIL]) {
+                ask[Flight.ASK_THRUST] = TornadoMath.max(ask[Flight.ASK_THRUST], 13 * Flight.LEAST);
+            }
+        }
+
+        // sideways: come from the far side of the tower, and move in over the last metres
+        float aim = TornadoMath.min(TornadoMath.max((height - 15) * n[SLOPE], 0), 40);
+        float sx;
+        float sy;
+        float most;
+        if (s[Flight.RING] == 0) {
+            float left = TornadoMath.max((height - n[FALL_TO]) / TornadoMath.max(down, 50), 4);
+            sx = n[FALL_HOLD] * (aim - px - s[Flight.VX] * left) / (left * left) + (n[FALL_HOLD] - n[FALL_CALM]) * s[Flight.VX] / left;
+            sy = n[FALL_HOLD] * (-py - s[Flight.VY] * left) / (left * left) + (n[FALL_HOLD] - n[FALL_CALM]) * s[Flight.VY] / left;
+            most = n[FALL_LEAN];
+        } else {
+            float hold = s[Flight.THRUST] > 6 ? n[HOLD_13] : n[HOLD_3];
+            float calm = s[Flight.THRUST] > 6 ? n[CALM_13] : n[CALM_3];
+            sx = hold * (aim - px) - calm * s[Flight.VX];
+            sy = -hold * py - calm * s[Flight.VY];
+            if (height < 300) {
+                s[Flight.MEMORY_X] = clamp(s[Flight.MEMORY_X] + n[LEARN] * (aim - px) * Flight.THINK * Flight.STEP, 0.4f);
+                s[Flight.MEMORY_Y] = clamp(s[Flight.MEMORY_Y] - n[LEARN] * py * Flight.THINK * Flight.STEP, 0.4f);
+            }
+            sx += s[Flight.MEMORY_X];
+            sy += s[Flight.MEMORY_Y];
+            most = TornadoMath.min(0.03f + n[LEAN_END] * TornadoMath.max(height, 0), n[LEAN]);
+        }
+
+        // leaning: the thrust pulls to where the nose points, the air pushes to the other side, and only as far as the hull does not follow its way
+        float calmX = -s[Flight.VX] / speed;
+        float calmY = -s[Flight.VY] / speed;
+        float leanX = nx - calmX;
+        float leanY = ny - calmY;
+        float hull = dynamic * (Flight.FACE * (2 - drag) + 520 * TornadoMath.sqrt(leanX * leanX + leanY * leanY) + 2 * Flight.FIN_AREA * Flight.FIN_LIFT);
+        float gain = s[Flight.THRUST] * engine - hull;
+        float tx = calmX;
+        float ty = calmY;
+        if (TornadoMath.abs(gain) > 1_000_000) {
+            boolean burns = s[Flight.THRUST] > 0.5f;
+            float wx = burns ? (mass * sx - hull * calmX) / gain : mass * sx / gain;
+            float wy = burns ? (mass * sy - hull * calmY) / gain : mass * sy / gain;
+            float big = TornadoMath.sqrt(wx * wx + wy * wy);
+            float part = big > most ? most / big : 1;
+            tx = burns ? part * wx : calmX + part * wx;
+            ty = burns ? part * wy : calmY + part * wy;
+        }
+
+        // turning
+        float ex = ny - nz * ty;
+        float ey = nz * tx - nx;
+        float ez = nx * ty - ny * tx;
+        float bx = ex * (1 - 2 * (y * y + q * q)) + ey * 2 * (x * y + w * q) + ez * 2 * (x * q - w * y);
+        float by = ex * 2 * (x * y - w * q) + ey * (1 - 2 * (x * x + q * q)) + ez * 2 * (y * q + w * x);
+        float away = middle - Flight.FUEL_MIDDLE;
+        float still = 1.25e8f * day[Flight.DRY] / Flight.DRY_MASS + s[Flight.FUEL] * away * away;
+        float ux = s[Flight.VX] * (1 - 2 * (y * y + q * q)) + s[Flight.VY] * 2 * (x * y + w * q) - down * 2 * (x * q - w * y);
+        float uy = s[Flight.VX] * 2 * (x * y - w * q) + s[Flight.VY] * (1 - 2 * (x * x + q * q)) - down * 2 * (y * q + w * x);
+        float grip = half * down * down * Flight.FIN_AREA * Flight.FIN_LIFT;
+        float first = half * down * Flight.FACE * 2 * (4 - middle);
+        float slip = half * down * Flight.FIN_AREA * Flight.FIN_LIFT * up;
+        float mx = still * (n[TURN] * bx - n[TURN_CALM] * s[Flight.WX]) - (first + slip) * uy;
+        float my = still * (n[TURN] * by - n[TURN_CALM] * s[Flight.WY]) + (first + 2 * slip) * ux;
+        float gimbal = s[Flight.THRUST] * engine * Flight.GIMBAL * middle;
+        float finX = 2 * grip * Flight.FIN_ANGLE * up;
+        float finY = grip * Flight.FIN_ANGLE * up;
+        float both = my / (finX + gimbal + 1e5f);
+        ask[Flight.ASK_FIN_X] = Flight.limit(both);
+        ask[Flight.ASK_GIMBAL_X] = Flight.limit(-both);
+        both = mx / (finY + gimbal + 1e5f);
+        ask[Flight.ASK_FIN_Y] = Flight.limit(-both);
+        ask[Flight.ASK_GIMBAL_Y] = Flight.limit(both);
+        float roll = 2 * (x * y + w * q);
+        ask[Flight.ASK_ROLL] = Flight.limit(-3 * roll - 4 * s[Flight.WZ]);
+    }
+    // end::classic[]
+
+    private static float clamp(float value, float most) {
+        return TornadoMath.min(TornadoMath.max(value, -most), most);
+    }
+}
