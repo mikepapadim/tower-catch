@@ -31,7 +31,8 @@ final class Picture {
     static final int SAMPLES = 68;
     static final int FRAME = 69;
     static final int STARLIGHT = 70;
-    static final int VIEW = 72;
+    static final int GROUND = 71; // m that the tower is away from here, to the west and to the south; not 0 means too far to see it
+    static final int VIEW = 73;
 
     static final float FAR = 1e9f;
     static final float SHIFT = 0.13f; // the middle of the view lies a little higher than that of the picture: panels cover the lower end
@@ -118,6 +119,9 @@ final class Picture {
     }
 
     private static float walkSite(FloatArray view, float ox, float oy, float oz, float dx, float dy, float dz, float most, int steps) {
+        if (view.get(GROUND) != 0) {
+            return FAR;
+        }
         // a box around all of it
         float ix = 1 / (TornadoMath.abs(dx) < 1e-6f ? 1e-6f : dx);
         float iy = 1 / (TornadoMath.abs(dy) < 1e-6f ? 1e-6f : dy);
@@ -192,6 +196,48 @@ final class Picture {
             light[2] += dense * (1.9f - 1.65f * old - 0.1f * thin);
         }
     }
+
+    // tag::plasma[]
+    /** The Ship is so fast that the air before its belly glows, and what glows is left behind. */
+    private static void plasma(float hot, float ox, float oy, float oz, float dx, float dy, float dz, float most, float time, float shake, float[] light) {
+        // a box around the glow, in the axes of the Ship: the belly looks to plus x
+        float ix = 1 / (TornadoMath.abs(dx) < 1e-6f ? 1e-6f : dx);
+        float iy = 1 / (TornadoMath.abs(dy) < 1e-6f ? 1e-6f : dy);
+        float iz = 1 / (TornadoMath.abs(dz) < 1e-6f ? 1e-6f : dz);
+        float x1 = (-170 - ox) * ix;
+        float x2 = (12 - ox) * ix;
+        float y1 = (-30 - oy) * iy;
+        float y2 = (30 - oy) * iy;
+        float z1 = (-22 - oz) * iz;
+        float z2 = (76 - oz) * iz;
+        float from = TornadoMath.max(TornadoMath.max(TornadoMath.min(x1, x2), TornadoMath.min(y1, y2)), TornadoMath.max(TornadoMath.min(z1, z2), 0));
+        float to = TornadoMath.min(TornadoMath.min(TornadoMath.max(x1, x2), TornadoMath.max(y1, y2)), TornadoMath.min(TornadoMath.max(z1, z2), most));
+        if (from >= to) {
+            return;
+        }
+        int steps = 40;
+        float step = (to - from) / steps;
+        for (int i = 0; i < steps; i++) {
+            float t = from + (i + shake) * step;
+            float x = ox + dx * t;
+            float y = oy + dy * t;
+            float z = oz + dz * t;
+            float back = TornadoMath.max(-x, 0);
+            float wide = 6.5f + 0.09f * back;
+            float end = TornadoMath.max(TornadoMath.max(-z, z - Shapes.SHIP), 0) / (3 + 0.1f * back);
+            float side = y / wide;
+            float round = TornadoMath.sqrt(TornadoMath.max(x, 0) * TornadoMath.max(x, 0) + y * y) - 4.6f; // how far before the hull
+            float shell = x > -1 ? 1.6f * TornadoMath.exp(-TornadoMath.abs(round) * 0.8f) : 0;
+            float wake = x < 2 ? 0.16f * TornadoMath.exp(-back * 0.022f) * TornadoMath.exp(-(TornadoMath.abs(side) - 0.75f) * (TornadoMath.abs(side) - 0.75f) * 5) : 0;
+            float stir = 0.4f + 1.2f * noise(x * 0.10f + time * 9, y * 0.22f, z * 0.16f);
+            float dense = hot * (shell + wake * stir) * TornadoMath.exp(-end * end) * step * 0.35f;
+            float old = TornadoMath.min(back * 0.03f, 1);
+            light[0] += dense * (1.5f - 0.3f * old);
+            light[1] += dense * (0.62f - 0.25f * old);
+            light[2] += dense * (0.5f + 0.25f * old);
+        }
+    }
+    // end::plasma[]
 
     /** What a mirror would show in this direction: a sky of two colours, and the ground. */
     private static float mirror(FloatArray view, float up, int k) {
@@ -482,7 +528,7 @@ final class Picture {
         }
         // the air between, or all of it
         float far = what == 0 ? FAR : t;
-        Air.look(ex, ey, ez, dx, dy, dz, far, view.get(SUN), view.get(SUN + 1), view.get(SUN + 2), what == 0 ? 28 : 14, 0.5f, air);
+        Air.look(ex, ey, ez, dx, dy, dz, far, view.get(SUN), view.get(SUN + 1), view.get(SUN + 2), ez > Air.TOP ? 48 : what == 0 ? 28 : 14, ez > Air.TOP ? 0.3f + 0.4f * shake : 0.5f, air);
         float veil = 1;
         if (what == 0) { // in a bright sky there are no stars
             veil = TornadoMath.exp(-(air[0] + air[1] + air[2]) * view.get(EXPOSURE) * 9);
@@ -510,6 +556,12 @@ final class Picture {
                 fire(things, at, qx * things.get(at + 3) + qy * things.get(at + 4) + qz * things.get(at + 5), qx * things.get(at + 6) + qy * things.get(at + 7) + qz * things.get(at + 8),
                         qx * things.get(at + 9) + qy * things.get(at + 10) + qz * things.get(at + 11), dx * things.get(at + 3) + dy * things.get(at + 4) + dz * things.get(at + 5),
                         dx * things.get(at + 6) + dy * things.get(at + 7) + dz * things.get(at + 8), dx * things.get(at + 9) + dy * things.get(at + 10) + dz * things.get(at + 11), t, view.get(TIME), shake, light);
+                float hot = things.get(at + Shapes.HOT);
+                if (hot > 0.01f && things.get(at + Shapes.KIND) == 2) {
+                    plasma(hot, qx * things.get(at + 3) + qy * things.get(at + 4) + qz * things.get(at + 5), qx * things.get(at + 6) + qy * things.get(at + 7) + qz * things.get(at + 8),
+                            qx * things.get(at + 9) + qy * things.get(at + 10) + qz * things.get(at + 11), dx * things.get(at + 3) + dy * things.get(at + 4) + dz * things.get(at + 5),
+                            dx * things.get(at + 6) + dy * things.get(at + 7) + dz * things.get(at + 8), dx * things.get(at + 9) + dy * things.get(at + 10) + dz * things.get(at + 11), t, view.get(TIME), shake, light);
+                }
             }
         }
     }
@@ -529,8 +581,8 @@ final class Picture {
         if (far > t || far < 0) {
             return;
         }
-        float x = (ex + dx * far) * 0.00022f;
-        float y = (ey + dy * far) * 0.00022f;
+        float x = (ex + dx * far + view.get(GROUND)) * 0.00022f;
+        float y = (ey + dy * far + view.get(GROUND + 1)) * 0.00022f;
         float big = noise(x * 0.12f + 3, y * 0.12f, 11);
         float cloud = rough(x + 20, y + 4, view.get(TIME) * 0.004f);
         float fine = TornadoMath.clamp(1.4f - far * dot * 0.004f, 0, 1);
@@ -551,7 +603,9 @@ final class Picture {
     }
 
     /** Sea to the one side, sand, grass and the pad to the other. Not a map: only the coast is about where it is. */
-    private static boolean ground(FloatArray view, float x, float y, float dx, float dy, float dz, float t, float dot, float[] light, float[] colour, float[] n) {
+    private static boolean ground(FloatArray view, float gx, float gy, float dx, float dy, float dz, float t, float dot, float[] light, float[] colour, float[] n) {
+        float x = gx + view.get(GROUND);
+        float y = gy + view.get(GROUND + 1);
         float wild = TornadoMath.clamp((TornadoMath.abs(y) - 2500) / 9000, 0, 1);
         float shore = 420 + 60 * noise(y * 0.0012f, 3, 5) + 14 * noise(y * 0.012f, 8, 1) + wild * (9000 * (noise(y * 0.00006f + 3, 1, 9) - 0.5f) + 1600 * (noise(y * 0.0005f, 4, 2) - 0.5f));
         float fine = TornadoMath.clamp(1.5f - t * dot * 0.8f, 0, 1); // what is smaller than a dot only makes noise

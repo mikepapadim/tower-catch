@@ -20,7 +20,7 @@ button[aria-pressed=true] { background: var(--hot); color: #2a1500; }
 h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 #plan p { margin: 4px 0 12px; color: var(--dim); }
 .main { background: var(--hot); color: #2a1500; font-weight: 800; } .main:hover { background: #ffbf80; }
-.row { display: flex; gap: 6px; flex-wrap: wrap; } .row button { flex: 1; white-space: nowrap; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; } .row button { flex: 1; white-space: nowrap; } .legs { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 6px; align-items: center; } .legs b { margin-right: 4px; } .legs button { padding: 8px 4px; }
 .dials { display: grid; grid-template-columns: auto 1fr 74px; gap: 9px 11px; align-items: center; margin: 14px 0; } .dials label { color: var(--dim); } .dials output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #date { grid-column: 2 / 4; padding: 6px 10px; }
 input[type=range] { appearance: none; height: 6px; border-radius: 6px; width: 100%; cursor: pointer; } input[type=range]::-webkit-slider-thumb { appearance: none; width: 19px; height: 19px; border-radius: 50%; background: var(--hot); } input[type=range]::-moz-range-thumb { width: 19px; height: 19px; border: 0; border-radius: 50%; background: var(--hot); }
@@ -29,7 +29,7 @@ input[type=range] { appearance: none; height: 6px; border-radius: 6px; width: 10
 #story { top: 20px; right: 20px; width: min(330px, calc(100vw - 40px)); }
 #stage { font-size: 20px; font-weight: 800; letter-spacing: -.01em; } #stage.bad { color: var(--bad); }
 #odds { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; } #odds b { flex: none; font-size: 36px; font-weight: 800; letter-spacing: -.03em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; } #odds span { color: var(--dim); line-height: 1.25; }
-ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; max-height: 34vh; overflow: hidden; } li { display: grid; grid-template-columns: 44px 1fr; } li time { color: var(--dim); font-variant-numeric: tabular-nums; } li:last-child { font-weight: 600; }
+ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; max-height: 34vh; overflow: hidden; } li { display: grid; grid-template-columns: 44px 1fr; } .far li { grid-template-columns: 70px 1fr; } li time { color: var(--dim); font-variant-numeric: tabular-nums; } li:last-child { font-weight: 600; }
 #end { margin-top: 12px; padding-top: 11px; border-top: 1px solid #ffffff1c; } #end strong { display: block; } #end.good strong { color: var(--good); } #end.bad strong { color: var(--bad); } #end .row { margin-top: 9px; }
 #board { bottom: 20px; left: 50%; translate: -50%; display: grid; grid-template-columns: 116px repeat(4, minmax(94px, auto)); gap: 4px 22px; align-items: center; padding: 12px 22px 12px 14px; }
 #board > div b { display: block; font-size: 25px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; } #board > div span { color: var(--dim); font-size: 14px; }
@@ -46,8 +46,9 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
 <canvas id="over" aria-hidden="true"></canvas>
 <section class="glass" id="plan">
     <h1>Tower Catch</h1>
-    <p>Launch it, then catch it. Java flies and draws all of it.</p>
-    <div class="row"><button class="main" id="launch">Launch</button><button id="staging">Separation</button><button id="catch">Catch</button></div>
+    <p>Launch a Starship, and catch both of its stages. Java flies and draws all of it.</p>
+    <div class="legs"><b>Booster</b><button data-leg="launch">Launch</button><button data-leg="staging">Separate</button><button data-leg="catch">Catch</button>
+        <b>Ship</b><button data-leg="orbit">To orbit</button><button data-leg="entry">Re-entry</button><button data-leg="dive">Catch</button></div>
     <div class="dials">
         <label for="date">Day</label><input type="date" id="date" min="1950-01-01" max="2050-12-31">
         <label for="hour">Hour</label><input type="range" id="hour" min="0" max="23.98" step="0.02"><output id="hour-out"></output>
@@ -55,13 +56,13 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
         <label for="from">From</label><input type="range" id="from" min="0" max="355" step="5"><output id="from-out"></output>
         <label for="gusts">Gusts</label><input type="range" id="gusts" min="0" max="12" step="0.5"><output id="gusts-out"></output>
     </div>
-    <div id="pilot"><button data-pilot="NETWORK">Neural network</button><button data-pilot="HAND">Pilot by hand</button><button data-go="yours" style="grid-column: 1 / 3">Fly it yourself, against the network</button></div>
+    <div id="pilot"><button data-pilot="NETWORK">Neural network</button><button data-pilot="HAND">Pilot by hand</button><button data-go="yours" style="grid-column: 1 / 3">Fly the booster yourself</button></div>
 </section>
 <section class="glass" id="story">
     <div id="stage" aria-live="polite">Starting</div>
     <div id="odds" hidden><b id="chance"></b><span id="of"></span></div>
     <ol id="events"></ol>
-    <div id="end" hidden><strong id="result"></strong><span id="rival"></span><div class="row"><button class="main" id="again">Again</button></div></div>
+    <div id="end" hidden><strong id="result"></strong><span id="rival"></span><div class="row"><button id="again">Again</button><button class="main" id="next">Now the Ship</button></div></div>
 </section>
 <div class="glass" id="keys" hidden><kbd>W</kbd> <kbd>S</kbd> thrust &nbsp; <kbd>A</kbd> <kbd>D</kbd> lean along the coast &nbsp; <kbd>Q</kbd> to the tower, <kbd>E</kbd> away from it</div>
 <div class="glass" id="board">
@@ -72,7 +73,7 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
     <div><b id="fuel-out"></b><span>fuel</span><div id="fuel"><i></i></div></div>
 </div>
 <div class="glass" id="views">
-    <div class="row" id="shots"><button data-shot="AUTO">Follow</button><button data-shot="CHASE">Beside</button><button data-shot="GROUND">Ground</button><button data-shot="TOWER">Tower</button><button data-shot="HULL">On board</button></div>
+    <div class="row" id="shots"><button data-shot="AUTO">Follow</button><button data-shot="CHASE">Beside</button><button data-shot="GROUND">Ground</button><button data-shot="TOWER">Tower</button><button data-shot="HULL">Aboard</button></div>
     <div class="row"><button data-rate="-1">Auto</button><button data-rate="1">1×</button><button data-rate="0.25">¼×</button><button data-rate="0">Pause</button><button id="show" aria-pressed="false">Code</button></div>
 </div>
 <div id="foot"><span id="machine"></span><br>Not connected to SpaceX. Stars: <a href="https://codeberg.org/astronexus/hyg" target="_blank" rel="noopener">HYG</a>. Milky Way: <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">NASA</a>.</div>
@@ -96,7 +97,7 @@ function read(data) {
 }
 
 // what the flight says
-const clock = t => { const s = Math.floor(Math.abs(t)); return `T${t < 0 ? '-' : '+'}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const clock = t => { const s = Math.floor(Math.abs(t)), two = n => String(n).padStart(2, '0'), h = Math.floor(s / 3600); return `T${t < 0 ? '-' : '+'}${h ? `${h}:${two(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)}:${two(s % 60)}`; };
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 let settings = null, shown = '';
 function hear(now) {
@@ -108,8 +109,11 @@ function hear(now) {
   $('speed').textContent = now.speed < 1000 ? `${now.speed.toFixed(now.speed < 10 ? 1 : 0)} m/s` : `${(now.speed / 1000).toFixed(2)} km/s`;
   $('height').textContent = now.height < 2000 ? `${Math.round(now.height)} m` : `${(now.height / 1000).toFixed(1)} km`;
   $('fuel-out').textContent = `${(now.fuel / 1000).toFixed(now.fuel < 1e5 ? 1 : 0)} t`;
-  $('fuel').firstElementChild.style.width = `${100 * now.fuel / (now.time < 200 ? 3650e3 : 100e3)}%`;
-  [...now.lit].forEach((c, i) => { const e = dots[i]; e.classList.toggle('on', c === '1'); e.classList.toggle('x', !now.settings.works[i] && i < 13 && c !== '1'); });
+  $('fuel').firstElementChild.style.width = `${Math.min(100, 100 * now.fuel / (now.ship ? now.time > 3600 ? 22e3 : 1600e3 : now.time < 200 ? 3650e3 : 100e3))}%`;
+  const dots = now.ship ? six : all33;
+  if ($('engines').firstChild !== dots[0]) $('engines').replaceChildren(...dots);
+  [...now.lit].forEach((c, i) => { const e = dots[i]; e.classList.toggle('on', c === '1'); e.classList.toggle('x', !now.settings.works[i] && i < (now.ship ? 3 : 13) && c !== '1'); });
+  $('events').classList.toggle('far', now.time > 3600);
   const text = JSON.stringify(now.events);
   if (text !== shown) {
     shown = text;
@@ -118,10 +122,11 @@ function hear(now) {
   $('odds').hidden = now.chance === null || !!now.end;
   if (now.chance !== null) {
     $('chance').textContent = now.chance > .9995 ? '100%' : `${(100 * now.chance).toFixed(now.chance > .99 || now.chance < .01 ? 1 : 0)}%`;
-    $('of').textContent = `${now.settings.pilot === 'YOU' ? 'if the network took over now' : 'of 4,096 possible futures end in the arms'}`;
+    $('of').textContent = now.settings.pilot === 'YOU' ? 'if the network took over now' : 'of 4,096 possible futures end in the arms';
   }
   $('end').hidden = !now.end; $('end').className = now.end === 1 ? 'good' : 'bad';
   $('result').textContent = now.result; $('rival').textContent = now.rival && `The network, from the same place in the same wind: ${now.rival[0].toLowerCase()}${now.rival.slice(1)}`;
+  $('next').textContent = now.ship ? 'From the start' : 'Now the Ship';
   $('keys').hidden = now.settings.pilot !== 'YOU' || !!now.end;
   if (performance.now() - held > 600) { // not while someone moves them
     settings = now.settings;
@@ -144,25 +149,28 @@ for (const id of ['wind', 'from', 'gusts']) $(id).oninput = () => change();
 $('hour').oninput = $('date').oninput = () => { held = performance.now(); labels(); if ($('date').value) say({when: {date: $('date').value, hour: +$('hour').value}}); };
 all('[data-pilot]').forEach(b => b.onclick = () => change({pilot: b.dataset.pilot}));
 
-// 33 engines; the 13 in the middle land, and can be switched off
-const dots = [];
-for (let i = 0; i < 33; i++) {
-  const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), ring = i < 3 ? [0, 3, 1] : i < 13 ? [3, 10, 2.55] : [13, 20, 4.15], a = 2 * Math.PI * (i - ring[0]) / ring[1];
-  c.setAttribute('cx', ring[2] * Math.cos(a)); c.setAttribute('cy', -ring[2] * Math.sin(a)); c.setAttribute('r', i < 13 ? .62 : .55);
-  if (i < 13) {
+// 33 engines, of which the 13 in the middle land; and the Ship's six, of which three do. Those can be switched off
+function engine(ring, i, size, lands) {
+  const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), a = 2 * Math.PI * (i - ring[0]) / ring[1] + (ring[3] ?? 0);
+  c.setAttribute('cx', ring[2] * Math.cos(a)); c.setAttribute('cy', -ring[2] * Math.sin(a)); c.setAttribute('r', size);
+  if (lands) {
     c.classList.add('can'); c.setAttribute('tabindex', 0); c.setAttribute('role', 'button'); c.setAttribute('aria-label', `Landing engine ${i + 1}`);
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = 'Switch this engine off or on for the landing'; c.append(t);
     c.onclick = () => change({works: settings.works.map((w, k) => k === i ? !w : w)}); c.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && c.onclick();
   }
-  dots.push(c); $('engines').append(c);
+  return c;
 }
+const all33 = Array.from({length: 33}, (_, i) => engine(i < 3 ? [0, 3, 1] : i < 13 ? [3, 10, 2.55] : [13, 20, 4.15], i, i < 13 ? .62 : .55, i < 13));
+const six = Array.from({length: 6}, (_, i) => engine(i < 3 ? [0, 3, 1.25] : [3, 3, 3.1, Math.PI], i, i < 3 ? .8 : 1.5, i < 3));
 
 // start again
 const go = from => { trails = null; Object.assign(view, {turn: 0, tilt: 0, near: 1}); stick.fill(0); say({go: from}); look(); };
 let began = 'launch';
-for (const id of ['launch', 'staging', 'catch']) $(id).onclick = () => go(began = id);
+const mark = () => all('[data-leg]').forEach(b => b.classList.toggle('main', b.dataset.leg === began)); mark();
+all('[data-leg]').forEach(b => b.onclick = () => go(began = b.dataset.leg));
 document.querySelector('[data-go]').onclick = () => { go(began = 'yours'); canvas.focus(); };
-$('again').onclick = () => go(began);
+$('again').onclick = () => go(began); $('next').onclick = () => go(began = news.ship ? 'launch' : 'orbit');
+all('button').forEach(b => b.addEventListener('click', mark));
 all('[data-rate]').forEach(b => b.onclick = () => say({rate: +b.dataset.rate}));
 
 // the camera

@@ -61,12 +61,12 @@ final class Practice {
                 long first = seed;
                 IntStream.range(0, PAIRS).parallel().forEach(p -> {
                     var own = new SplittableRandom(first + p);
-                    var day = Weather.day(own, p % 5 == 0 ? Weather.Season.NORMAL : Weather.Season.HARD);
-                    var s = Weather.arrival(own);
+                    var day = Weather.day(own, p % 5 == 0 ? Weather.Season.NORMAL : Weather.Season.HARD, Tuning.SHIP);
+                    var s = Weather.arrival(own, Tuning.SHIP);
                     if (p % 5 == 1) { // a hand pushes it, somewhere on the way
                         day[Flight.PUSH_X] = 15 * (float) own.nextGaussian();
                         day[Flight.PUSH_Y] = 15 * (float) own.nextGaussian();
-                        day[Flight.PUSH_AT] = 25 + 25 * own.nextFloat();
+                        day[Flight.PUSH_AT] = (Tuning.SHIP ? 60 : 25) + (Tuning.SHIP ? 55 : 25) * own.nextFloat();
                     }
                     fleet.put(p, s, day);
                     fleet.put(p + PAIRS, s, day);
@@ -80,6 +80,9 @@ final class Practice {
                 fleet.fly();
                 for (int i = 0; i < points.length; i++) {
                     points[i] = points(fleet.end.get(Flight.END * 2 * PAIRS + i), fleet.off.get(i));
+                    if (Tuning.SHIP && fleet.end.get(Flight.END * 2 * PAIRS + i) == Flight.CAUGHT) { // and do not waste fuel
+                        points[i] += 0.3f * fleet.end.get(Flight.FUEL * 2 * PAIRS + i) / Dive.FUEL;
+                    }
                 }
                 float[] rank = RANKS ? ranks(points) : points;
                 var votes = new float[PAIRS];
@@ -129,8 +132,8 @@ final class Practice {
     static double rate(Fleet fleet, Weather.Season season, long first) {
         IntStream.range(0, fleet.flights).parallel().forEach(i -> {
             var dice = new SplittableRandom(first + i);
-            var day = Weather.day(dice, season);
-            fleet.put(i, Weather.arrival(dice), day);
+            var day = Weather.day(dice, season, Tuning.SHIP);
+            fleet.put(i, Weather.arrival(dice, Tuning.SHIP), day);
         });
         fleet.fly();
         int caught = 0;

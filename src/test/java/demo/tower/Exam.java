@@ -6,8 +6,8 @@ import java.nio.file.Path;
 final class Exam {
 
     public static void main(String[] args) throws Exception {
-        float[] brain = Practice.load(Path.of(args.length > 0 ? args[0] : "src/main/resources/booster.bin"));
-        try (var fleet = new Fleet(4096)) {
+        float[] brain = Practice.load(Path.of(args.length > 0 ? args[0] : "src/main/resources/" + (Tuning.SHIP ? "ship.bin" : "booster.bin") + ""));
+        try (var fleet = new Fleet(4096, Tuning.SHIP)) {
             for (int i = 0; i < brain.length; i++) {
                 fleet.brain.set(i, brain[i]);
             }

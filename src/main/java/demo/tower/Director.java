@@ -31,7 +31,10 @@ final class Director {
         return degrees;
     }
 
-    private Shot auto(double time, double height, boolean live) {
+    private Shot auto(double time, double height, boolean live, boolean ship) {
+        if (ship) {
+            return live && height < 2600 ? Shot.GROUND : Shot.CHASE;
+        }
         if (time < 16) {
             return Shot.GROUND;
         }
@@ -39,13 +42,13 @@ final class Director {
     }
 
     /** @param pose what it follows, @param length of it, @param seconds since the last picture, @param live the pilot flies */
-    void follow(Mission.Pose pose, double length, double time, double seconds, boolean live) {
+    void follow(Mission.Pose pose, double length, double time, double seconds, boolean live, boolean ship) {
         double[] middle = new double[3];
         for (int k = 0; k < 3; k++) {
             middle[k] = pose.foot()[k] + 0.5 * length * pose.axes()[6 + k];
         }
         double height = middle[2];
-        var now = shot == Shot.AUTO ? auto(time, height, live) : shot;
+        var now = shot == Shot.AUTO ? auto(time, height, live, ship) : ship && (shot == Shot.HULL || height > 100_000) ? Shot.CHASE : shot;
         double[] from = new double[3];
         double[] at = middle.clone();
         double wide;
@@ -94,14 +97,14 @@ final class Director {
                 wide = Math.clamp(74 * near, 20, 100);
             }
             default -> {
-                double a = Math.toRadians(-70 + turn + 24 * Math.sin((time - 80) / 40));
-                double b = Math.toRadians(Math.clamp((height > 30_000 ? 14 : 4) + tilt, -30, 85));
-                double far = (time < 157 ? 215 : 150) * near;
+                double a = Math.toRadians(-70 + turn + 24 * Math.sin((time - 80) / (ship ? 110 : 40)));
+                double b = Math.toRadians(Math.clamp((height > 30_000 ? ship && time > 10_000 ? -4 : 14 : 4) + tilt, -30, 85));
+                double far = (time < 157 ? 215 : ship ? time > 10_000 ? 135 : 115 : 150) * near;
                 from[0] = middle[0] + far * Math.cos(a) * Math.cos(b);
                 from[1] = middle[1] + far * Math.sin(a) * Math.cos(b);
                 from[2] = Math.max(middle[2] + far * Math.sin(b), 2);
                 wide = 50;
-                if (time > Ascent.APART - 6 && time < 157) { // both stages
+                if (!ship && time > Ascent.APART - 6 && time < 157) { // both stages
                     double part = Ascent.smooth((time - Ascent.APART + 6) / 4);
                     for (int k = 0; k < 3; k++) {
                         at[k] += part * 38 * pose.axes()[6 + k] * Math.max(0, 1 - Math.max(time - Ascent.APART - 4, 0) / 6);

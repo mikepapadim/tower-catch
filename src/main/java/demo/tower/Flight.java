@@ -80,7 +80,8 @@ final class Flight {
     static final int AIR = 24; // density against the standard, 1 is normal; 0 switches the air off
     static final int DRAG = 25; // against the estimate
     static final int POWER = 26; // of the engines against the book
-    static final int DAY = 27;
+    static final int KIND = 27; // 0 the booster, 1 the Ship
+    static final int DAY = 28;
 
     // the booster. SpaceX publishes the length, the diameter, the engines; what is marked with "guess" is an estimate, see docs/numbers.md
     static final float LENGTH = 72.3f;
@@ -377,7 +378,7 @@ final class Flight {
         }
     }
 
-    private static boolean inTower(float x, float y) {
+    static boolean inTower(float x, float y) {
         return x < TOWER_X + TOWER_HALF + RADIUS && x > TOWER_X - TOWER_HALF - RADIUS && y < TOWER_HALF + RADIUS && y > -TOWER_HALF - RADIUS;
     }
 
@@ -388,7 +389,11 @@ final class Flight {
 
     /** How far it is from a catch: 1 or less is one. The worst of the six counts. */
     static float off(float[] s, float[] day) {
-        float up = FINS - middle(day[DRY], s[FUEL]);
+        return off(s, FINS - middle(day[DRY], s[FUEL]));
+    }
+
+    /** @param up from the centre of mass to the points that rest on the arms */
+    static float off(float[] s, float up) {
         float w = s[QW];
         float x = s[QX];
         float y = s[QY];

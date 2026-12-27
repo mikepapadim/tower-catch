@@ -33,7 +33,7 @@ final class Imitation {
         for (int round = 0; round < rounds; round++) {
             var brain = flat(one, two, three);
             int first = 2_000_000 + round * flights;
-            double own = round == 0 ? 0 : Math.min(1, 0.4 + 0.15 * round); // the part of the flights that the network flies
+            double own = round == 0 ? 0 : Math.min(1, 0.3 + 0.1 * round); // the part of the flights that the network flies
             var seen = IntStream.range(0, flights).parallel().mapToObj(i -> lesson(brain, first + i, i < own * flights)).toList();
             int caught = 0;
             for (var lesson : seen) {
@@ -69,8 +69,8 @@ final class Imitation {
 
     private static Lesson lesson(FloatArray brain, long seed, boolean net) {
         var dice = new SplittableRandom(seed);
-        var day = Weather.day(dice, seed % 3 == 0 ? Weather.Season.NORMAL : Weather.Season.HARD);
-        var s = Weather.arrival(dice);
+        var day = Weather.day(dice, seed % 3 == 0 ? Weather.Season.NORMAL : Weather.Season.HARD, Tuning.SHIP);
+        var s = Weather.arrival(dice, Tuning.SHIP);
         var ask = new float[Flight.ASK];
         var told = new float[Flight.ASK];
         var one = new float[Brain.NEURONS];
@@ -83,10 +83,10 @@ final class Imitation {
                 var in = new float[Brain.INPUTS];
                 float mx = s[Flight.MEMORY_X];
                 float my = s[Flight.MEMORY_Y];
-                Pilot.classic(s, day, Pilot.NUMBERS, told);
+                Craft.classic(s, day, Tuning.SHIP ? Dive.NUMBERS : Pilot.NUMBERS, told);
                 s[Flight.MEMORY_X] = mx; // both remember in the same way
                 s[Flight.MEMORY_Y] = my;
-                Brain.see(s, day, in);
+                Craft.see(s, day, in);
                 if (net) {
                     Brain.think(brain, zeros, Brain.NEURONS, 0, 0, in, one, two, ask);
                 } else {
@@ -99,8 +99,8 @@ final class Imitation {
                     asks.add(y);
                 }
             }
-            Flight.step(s, day, ask);
-            Flight.judge(s, day);
+            Craft.step(s, day, ask);
+            Craft.judge(s, day);
         }
         return new Lesson(ins, asks, net, s[Flight.END] == Flight.CAUGHT);
     }

@@ -93,7 +93,7 @@ final class Air {
             float before = 0;
             for (int i = 0; i < steps; i++) {
                 float part = (i + 1f) / steps;
-                float end = part * part;
+                float end = z > TOP ? part : part * part; // most steps near the eye, but from space there is nothing near the eye
                 float wide = (end - before) * (far - near);
                 float t = near + (before + (end - before) * shake) * (far - near);
                 before = end;

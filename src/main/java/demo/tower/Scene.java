@@ -49,6 +49,11 @@ final class Scene {
         view.set(Picture.LENS, (float) Math.tan(Math.toRadians(degrees / 2)));
     }
 
+    void place(Place place) {
+        view.set(Picture.GROUND, (float) place.east());
+        view.set(Picture.GROUND + 1, (float) place.north());
+    }
+
     /** Light for things at this height. */
     void light(Sky.Moment sky, double height) {
         double[] sun = sky.sun().to();
@@ -92,7 +97,7 @@ final class Scene {
             }
             view.set(Picture.PLANETS + 4 * p + 3, (float) Math.pow(10, -0.4 * planet.magnitude()));
         }
-        float degrees = (float) sky.sun().height();
+        float degrees = (float) (sky.sun().height() + Math.toDegrees(Math.acos(Air.EARTH / (Air.EARTH + h)))); // from high up the Sun sets later
         view.set(Picture.LAMPS, Math.clamp((3 - degrees) / 6, 0, 1));
         int i = 0;
         while (i < EXPOSURES.length - 2 && degrees > EXPOSURES[i + 1][0]) {

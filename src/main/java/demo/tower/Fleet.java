@@ -39,7 +39,11 @@ final class Fleet implements AutoCloseable {
     private TornadoExecutionResult last;
 
     Fleet(int flights) {
-        this(flights, zeros());
+        this(flights, zeros(), false);
+    }
+
+    Fleet(int flights, boolean ship) {
+        this(flights, zeros(), ship);
     }
 
     private static FloatArray zeros() {
@@ -50,6 +54,11 @@ final class Fleet implements AutoCloseable {
 
     /** @param noise the differences between brains, for training */
     Fleet(int flights, FloatArray noise) {
+        this(flights, noise, false);
+    }
+
+    /** @param ship whose pilot by hand flies */
+    Fleet(int flights, FloatArray noise, boolean ship) {
         this.flights = flights;
         this.noise = noise;
         from = new IntArray(flights);
@@ -68,7 +77,7 @@ final class Fleet implements AutoCloseable {
         shape.set(BRAIN, 0);
         shape.set(NEURONS, Brain.NEURONS);
         for (int i = 0; i < Pilot.COUNT; i++) {
-            numbers.set(i, Pilot.NUMBERS[i]);
+            numbers.set(i, ship ? Dive.NUMBERS[i] : Pilot.NUMBERS[i]);
         }
         var graph = new TaskGraph("fleet")
                 .transferToDevice(DataTransferMode.FIRST_EXECUTION, numbers, noise)
@@ -138,10 +147,10 @@ final class Fleet implements AutoCloseable {
         for (int step = 0; step < steps && s[Flight.END] == 0; step++) {
             if (step % Flight.THINK == 0) {
                 if (neural) {
-                    Brain.see(s, day, in);
+                    Craft.see(s, day, in);
                     Brain.think(brain, noise, neurons, mine, wide, in, one, two, ask);
                 } else {
-                    Pilot.classic(s, day, n, ask);
+                    Craft.classic(s, day, n, ask);
                 }
             }
             if (every > 0 && step % every == 0 && step / every < POINTS) {
@@ -150,13 +159,13 @@ final class Fleet implements AutoCloseable {
                 trail.set(point + flights, s[Flight.Y]);
                 trail.set(point + 2 * flights, s[Flight.Z]);
             }
-            Flight.step(s, day, ask);
-            Flight.judge(s, day);
+            Craft.step(s, day, ask);
+            Craft.judge(s, day);
         }
         for (int k = 0; k < Flight.STATE; k++) {
             end.set(k * flights + i, s[k]);
         }
-        off.set(i, Flight.off(s, day));
+        off.set(i, Craft.off(s, day));
     }
     // end::kernel[]
 

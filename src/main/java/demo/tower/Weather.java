@@ -51,6 +51,62 @@ final class Weather {
         return day;
     }
 
+    /** A day for the Ship: lighter, with three engines, of which at most one is lost. */
+    static float[] day(SplittableRandom dice, Season season, boolean ship) {
+        var day = day(dice, season);
+        if (ship) {
+            day[Flight.KIND] = 1;
+            day[Flight.DRY] *= Dive.DRY_MASS / Flight.DRY_MASS;
+            var works = new boolean[] {true, true, true};
+            if (season.lost > 0 && dice.nextInt(3) == 0) {
+                works[dice.nextInt(3)] = false;
+            }
+            shipEngines(day, works);
+        }
+        return day;
+    }
+
+    static void shipEngines(float[] day, boolean[] works) {
+        var three = new boolean[13];
+        System.arraycopy(works, 0, three, 0, 3);
+        group(day, three, Flight.LIVE_13, 3);
+        group(day, three, Flight.LIVE_5, 2);
+        group(day, three, Flight.LIVE_3, 1);
+    }
+
+    /** Where the pilot of the Ship takes over: 7 km up, on its belly, its nose to the sea. */
+    static float[] arrival(SplittableRandom dice, boolean ship) {
+        if (!ship) {
+            return arrival(dice);
+        }
+        var s = dive();
+        s[Flight.X] += 200 * (float) dice.nextGaussian();
+        s[Flight.Y] += 200 * (float) dice.nextGaussian();
+        s[Flight.Z] += 80 * (float) dice.nextGaussian();
+        s[Flight.VX] += 5 * (float) dice.nextGaussian();
+        s[Flight.VY] += 5 * (float) dice.nextGaussian();
+        s[Flight.VZ] += 4 * (float) dice.nextGaussian();
+        s[Flight.WX] = 0.01f * (float) dice.nextGaussian();
+        s[Flight.WY] = 0.01f * (float) dice.nextGaussian();
+        s[Flight.FUEL] += 1000 * (float) dice.nextGaussian();
+        return s;
+    }
+
+    private static final Ascent.Moment DIVE = Ascent.entry(Ascent.HOME, 0, Ascent.DIVE).getLast();
+
+    /** The end of the way back from space without wind. */
+    static float[] dive() {
+        var s = new float[Flight.STATE];
+        for (int k = 0; k < 3; k++) {
+            s[Flight.X + k] = (float) DIVE.p()[k];
+            s[Flight.VX + k] = (float) DIVE.v()[k];
+        }
+        s[Flight.QW] = 0.70710678f; // a quarter turn around y: the nose to the sea, the belly down
+        s[Flight.QY] = 0.70710678f;
+        s[Flight.FUEL] = Dive.FUEL;
+        return s;
+    }
+
     /** Which engines burn when 13, 5 or 3 are asked for. A lost one is replaced by one of the ring around it, as on Flight 16. */
     static void engines(float[] day, boolean[] works) {
         group(day, works, Flight.LIVE_13, 13);

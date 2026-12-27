@@ -38,7 +38,7 @@ public class Studio {
     }
 
     /** What the page says about the flight. {@code chance} is null while nobody can say. */
-    public record News(String stage, double time, double speed, double height, double away, double fuel, String lit, double thrust, double tilt, Double chance, int end, String result, String rival,
+    public record News(boolean ship, String stage, double time, double speed, double height, double away, double fuel, String lit, double thrust, double tilt, Double chance, int end, String result, String rival,
             List<Mission.Event> events, Mission.Settings settings, String shot, String rate, String when, double hour, double sun, String sky, double picture, double futures) {
     }
 
@@ -62,7 +62,8 @@ public class Studio {
     private Eye eye;
     private Scene scene;
     private Futures futures;
-    private FloatArray brain;
+    private Futures[] both; // of the booster and of the Ship
+    private FloatArray[] brains;
     private Mission mission;
     private Director director = new Director();
     private Mission.Settings settings = Mission.Settings.CALM;
@@ -143,18 +144,21 @@ public class Studio {
         wishes.add(() -> chosen = times);
     }
 
-    /** @param from "launch", "staging", "catch", or "yours", which leaves the last kilometres to a person */
+    /** @param from "launch", "staging", "catch", or "yours", which leaves the last kilometres to a person; for the Ship "orbit", "entry" or "dive" */
     void go(String from) {
         wishes.add(() -> begin(from));
     }
 
     private void begin(String from) {
         boolean yours = from.equals("yours");
+        boolean ship = from.equals("orbit") || from.equals("entry") || from.equals("dive");
+        futures = both[ship ? 1 : 0];
+        futures.chance = Double.NaN;
         if (yours == (settings.pilot() != Mission.Pilots.YOU)) {
             settings = new Mission.Settings(settings.wind(), settings.from(), settings.gusts(), settings.works(), yours ? Mission.Pilots.YOU : Mission.Pilots.NETWORK);
         }
         var start = yours ? new Mission.Settings(settings.wind(), settings.from(), settings.gusts(), settings.works(), Mission.Pilots.NETWORK) : settings;
-        mission = new Mission(brain, start, ++seed);
+        mission = new Mission(brains[ship ? 1 : 0], start, ++seed, ship);
         gone = 0;
         scene.clear();
         rate = 1;
@@ -168,6 +172,16 @@ public class Studio {
                     mission.go(0.1);
                 }
                 mission.change(settings);
+            }
+            case "entry" -> {
+                while (!mission.entry() || mission.sinceBack() < 200) {
+                    mission.go(1);
+                }
+            }
+            case "dive" -> {
+                while (!mission.entry() || mission.time < Mission.DIVE - 3) {
+                    mission.go(1);
+                }
             }
             default -> { }
         }
@@ -192,8 +206,11 @@ public class Studio {
         TornadoRuntimeProvider.setProperty(RuntimeFlags.DEVICE_MEMORY, MEMORY); // before the first plan
         eye = new Eye(new Sky(), WIDTH, HEIGHT);
         scene = new Scene(eye);
-        brain = Brain.load("/booster.bin");
-        futures = new Futures(brain);
+        brains = new FloatArray[] {Brain.load("/booster.bin"), Brain.load("/ship.bin")};
+        both = new Futures[] {new Futures(brains[0], false), new Futures(brains[1], true)};
+        for (var one : both) { // the GPU compiles now, not in the middle of a flight
+            one.warm();
+        }
         var today = LocalDate.now(HERE);
         liftoff = moment(today, evening(today, 6));
         begin("launch");
@@ -246,7 +263,8 @@ public class Studio {
                 Thread.sleep(rest / 1_000_000, (int) (rest % 1_000_000));
             }
         }
-        futures.close();
+        both[0].close();
+        both[1].close();
         eye.close();
     }
 
@@ -254,41 +272,65 @@ public class Studio {
     private double pace() {
         double t = mission.time;
         if (mission.state != null) {
-            return 1;
+            return mission.ship && mission.end() == 0 && mission.state[Flight.Z] > 2300 ? 4 : 1;
+        }
+        if (mission.ship) {
+            double since = mission.sinceBack();
+            return since > 0 ? since < 230 ? 25 : since < 620 ? 18 : t > Mission.DIVE - 5 ? 4 : 24 : t < 153 ? 1.2 : mission.untilOrbit() > 8 ? 22 : 2.5;
         }
         return t < 16 ? 1 : t < 128 ? 9 : t < 153 ? 1.2 : t < 184 ? 5 : t < Mission.LIVE - 8 ? 14 : 2;
     }
 
     private void draw(double seconds) {
-        var booster = mission.booster();
-        var ship = mission.ship();
+        var real = mission.main();
+        var place = Place.below(real.middle());
+        var main = place.pose(real);
+        var other = mission.other();
         var sky = Sky.at(liftoff.plusMillis((long) (mission.time * 1000)));
-        director.follow(booster, mission.time < Ascent.APART ? Flight.LENGTH + Shapes.SHIP : Flight.LENGTH, mission.time, seconds, mission.state != null);
+        if (place != Place.TOWER) {
+            sky = sky.seen(place.m());
+        }
+        boolean ship = mission.ship;
+        boolean stack = mission.time < Ascent.APART && !ship;
+        director.follow(main, stack ? Flight.LENGTH + Shapes.SHIP : ship ? Shapes.SHIP : Flight.LENGTH, mission.time, seconds, mission.state != null, ship);
+        scene.place(place);
         scene.eye(director.eye(), director.to(), director.degrees());
-        scene.light(sky, Math.max(booster.middle()[2], director.eye()[2]));
+        scene.light(sky, Math.max(main.middle()[2], director.eye()[2]));
         if (mission.gone()) {
             gone += seconds;
             double fire = 160 * Math.exp(-gone * 0.9);
-            scene.put(0, 3, new double[] {booster.middle()[0], booster.middle()[1], 32}, new double[] {1, 0, 0, 0, 1, 0, 0, 0, 1}, fire, 33, 0);
-            scene.steam(seconds, 33 * Math.exp(-gone * 0.4), 0, booster.middle());
-        } else {
-            float[] s = mission.state;
-            double speed = Ascent.length(mission.velocity());
-            double heat = booster.middle()[2] < 60_000 ? 1e-9 * Flight.density((float) Math.max(booster.middle()[2], 0)) * speed * speed * speed : 0;
-            scene.put(0, 1, booster.foot(), booster.axes(), booster.fire(), booster.engines(), mission.time > Ascent.APART && speed > 700 ? Math.min(heat * 1.2, 0.5) : 0,
-                    s == null ? 0 : 0.4f * s[Flight.FIN_Y], s == null ? 0 : -0.4f * s[Flight.FIN_X], s == null ? 0 : 0.4f * s[Flight.FIN_X]);
-            scene.steam(seconds, booster.fire(), booster.foot()[2], new double[] {0, 0, 0});
-        }
-        if (ship == null) {
+            scene.put(0, 3, new double[] {main.middle()[0], main.middle()[1], 32}, new double[] {1, 0, 0, 0, 1, 0, 0, 0, 1}, fire, 33, 0);
+            scene.steam(seconds, 33 * Math.exp(-gone * 0.4), 0, main.middle());
             scene.nothing(1);
         } else {
-            scene.put(1, 2, ship.foot(), ship.axes(), ship.fire(), 6, 0, 0.15f, 0.15f, 0.15f, 0.15f);
+            put(ship ? 1 : 0, main, ship);
+            scene.steam(seconds, place == Place.TOWER ? main.fire() : 0, main.foot()[2], new double[] {0, 0, 0});
+            if (other == null) {
+                scene.nothing(ship ? 0 : 1);
+            } else {
+                put(ship ? 0 : 1, place.pose(other), !ship);
+            }
         }
         scene.time(mission.time + 100, (int) (System.nanoTime() >> 20), arms());
         long start = System.nanoTime();
         eye.look();
         double took = (System.nanoTime() - start) / 1e6;
         picture = picture == 0 || picture > 50 ? took : 0.95 * picture + 0.05 * took;
+    }
+
+    private void put(int which, Mission.Pose pose, boolean ship) {
+        float[] s = mission.state;
+        double height = pose.middle()[2];
+        double speed = Ascent.length(mission.velocity());
+        double heat = Math.sqrt(Ascent.density(Math.max(height, 0))) * speed * speed * speed;
+        if (ship) {
+            scene.put(which, 2, pose.foot(), pose.axes(), pose.fire(), pose.engines(), mission.entry() ? Math.clamp(heat / 2.6e9 - 0.03, 0, 1) : 0, mission.flaps());
+        } else {
+            boolean live = s != null && !mission.ship;
+            boolean back = mission.time > Ascent.APART && height < 60_000 && !mission.ship;
+            scene.put(which, 1, pose.foot(), pose.axes(), pose.fire(), pose.engines(), back ? Math.clamp(heat / 1e9 - 0.05, 0, 0.5) : 0, live ? 0.4f * s[Flight.FIN_Y] : 0, live ? -0.4f * s[Flight.FIN_X] : 0,
+                    live ? 0.4f * s[Flight.FIN_X] : 0);
+        }
     }
 
     /** How far the arms are open: they close when it is between them. */
@@ -299,18 +341,20 @@ public class Studio {
         if (mission.end() == Flight.CAUGHT) {
             return 0;
         }
-        double above = mission.state[Flight.Z] + 30 - Flight.ARMS;
+        double above = mission.state[Flight.Z] + (mission.ship ? 17 : 30) - Flight.ARMS;
         return 0.4 * Ascent.smooth((above - 2) / 45);
     }
 
     private byte[] pack(ByteBuffer frame) {
         frame.clear();
+        var pose = mission.main();
+        double[] middle = Place.below(pose.middle()).point(pose.middle());
         frame.putInt(1);
         for (int k = 0; k < 13; k++) {
             frame.putFloat(eye.view.get(k));
         }
         for (int k = 0; k < 3; k++) {
-            frame.putFloat((float) (mission.booster().middle()[k] - director.eye()[k]));
+            frame.putFloat((float) (middle[k] - director.eye()[k]));
         }
         frame.position(HEAD);
         var pixels = frame.asIntBuffer();
@@ -321,14 +365,14 @@ public class Studio {
     }
 
     private News news() {
-        var pose = mission.booster();
+        var pose = mission.main();
         double[] v = mission.velocity();
         double height = Math.max(Ascent.height(pose.foot()) - (mission.time < 0 ? 20 : 0), 0);
         var local = ZonedDateTime.ofInstant(liftoff, HERE);
         var sky = Sky.at(liftoff.plusMillis((long) (mission.time * 1000)));
         String rival = mission.rival == null || mission.rival[Flight.END] == 0 ? "" : Mission.result(mission.rival, mission.day);
         double chance = futures.chance;
-        return new News(stage(), mission.time, Ascent.length(v), height, Math.hypot(pose.middle()[0], pose.middle()[1]), mission.fuel(), lit(pose), pose.fire(),
+        return new News(mission.ship, stage(), mission.time, Ascent.length(v), height, Ascent.EARTH * Math.atan2(Math.hypot(pose.middle()[0], pose.middle()[1]), pose.middle()[2] + Ascent.EARTH), mission.fuel(), lit(pose), pose.fire(),
                 Math.toDegrees(Math.acos(Math.clamp(pose.axes()[8], -1, 1))), Double.isNaN(chance) ? null : chance, mission.end(), mission.result(), rival,
                 List.copyOf(mission.events()), settings, director.shot.name(), chosen < 0 ? "auto" : String.valueOf(chosen), local.toLocalDate().toString(), local.toLocalTime().toSecondOfDay() / 3600.0,
                 sky.sun().height(), above(sky), picture, futures.millis);
@@ -350,15 +394,28 @@ public class Studio {
     private String stage() {
         double t = mission.time;
         if (mission.state != null) {
-            return mission.end() == Flight.CAUGHT ? "In the arms" : mission.end() != 0 ? "Not caught" : mission.state[Flight.RING] == 0 ? "Falling back" : "Landing burn";
+            return mission.end() == Flight.CAUGHT ? "In the arms" : mission.end() != 0 ? "Not caught" : mission.state[Flight.RING] == 0 ? mission.ship ? "Gliding on its belly" : "Falling back" : "Landing burn";
+        }
+        if (mission.ship) {
+            return mission.entry() ? "Back through the air" : t < Ascent.APART ? "Separation" : mission.untilOrbit() > 0 ? "On the way to orbit" : "In orbit";
         }
         return t < 0 ? "On the pad" : t < Ascent.MECO ? "On the way up" : t < Ascent.BACK ? "Separation" : t < Ascent.BACK + Ascent.BOOK.burn() ? "Burning back" : "Coasting back";
     }
 
-    /** 33 letters: 1 burns, 0 does not, x is broken. */
+    /** A letter for each engine, 33 or 6: 1 burns, 0 does not, x is broken. */
     private String lit(Mission.Pose pose) {
         var text = new StringBuilder();
         boolean[] works = settings.works();
+        if (mission.ship) {
+            int most = mission.state == null ? 6 : pose.engines();
+            int count = 0;
+            for (int i = 0; i < 6; i++) {
+                boolean on = pose.fire() > 0.1 && count < most && (mission.state == null || i < 3 && works[i]);
+                count += on ? 1 : 0;
+                text.append(mission.state != null && i < 3 && !works[i] ? 'x' : on ? '1' : '0');
+            }
+            return text.toString();
+        }
         boolean[] burn = Weather.burning(works, pose.engines() > 13 ? 13 : pose.engines());
         for (int i = 0; i < 33; i++) {
             boolean on = pose.fire() > 0.3 && (i < 13 ? burn[i] : pose.engines() > 13);

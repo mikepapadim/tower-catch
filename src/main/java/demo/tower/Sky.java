@@ -41,6 +41,15 @@ final class Sky {
     }
 
     record Moment(Body sun, Body moon, List<Body> planets, double[] turn) {
+
+        /** The same sky in other axes. */
+        Moment seen(double[] m) {
+            return new Moment(seen(sun, m), seen(moon, m), planets.stream().map(p -> seen(p, m)).toList(), times(m, turn));
+        }
+
+        private static Body seen(Body b, double[] m) {
+            return new Body(b.name, apply(m, b.to), b.magnitude, b.part);
+        }
     }
 
     final FloatArray stars;

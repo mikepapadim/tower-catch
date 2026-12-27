@@ -1,6 +1,6 @@
 # Tower Catch
 
-> **Work in progress.** The booster flies from the pad back to the arms, on a page. The Ship's return and the language model are not here yet.
+> **Work in progress.** Both stages fly and are caught, on a page. The language model is not here yet.
 
 Launch a Starship, and catch both of its stages with the arms of the tower. All in Java, in one process: [TornadoVM](https://github.com/beehive-lab/TornadoVM) flies and draws on the GPU,
 [jitNN](https://github.com/beestream-ai/jitNN) trains the pilot, [jinfer](https://github.com/qxoticai/qxotic) listens, and [Quarkus](https://quarkus.io) puts it on a page.

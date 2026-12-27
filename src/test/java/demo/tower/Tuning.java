@@ -8,12 +8,14 @@ import java.util.stream.IntStream;
 /** Chooses the numbers of the pilot by hand: tries many sets, keeps the best, tries near them. The rival gets a fair chance. Seeds below 1,000,000. */
 final class Tuning {
 
+    static final boolean SHIP = Boolean.getBoolean("ship");
+
     public static void main(String[] args) {
         int rounds = args.length > 0 ? Integer.parseInt(args[0]) : 40;
         int sets = 96;
         int flights = 384;
         int best = 16;
-        float[] middle = Pilot.NUMBERS.clone();
+        float[] middle = (SHIP ? Dive.NUMBERS : Pilot.NUMBERS).clone();
         var wide = new double[middle.length];
         Arrays.fill(wide, 0.25);
         var dice = new SplittableRandom(7);
@@ -61,26 +63,30 @@ final class Tuning {
 
     private static double points(float[] numbers, long seed, Weather.Season season) {
         var dice = new SplittableRandom(seed);
-        var day = Weather.day(dice, season);
-        var s = fly(numbers, day, Weather.arrival(dice));
-        double off = s[Flight.END] == Flight.TOWER || s[Flight.END] == Flight.LOST ? 100 : Flight.off(s, day);
-        return (s[Flight.END] == Flight.CAUGHT ? 1 : 0) + 0.5 / (1 + 0.3 * off);
+        var day = Weather.day(dice, season, SHIP);
+        var s = fly(numbers, day, Weather.arrival(dice, SHIP));
+        double off = s[Flight.END] == Flight.TOWER || s[Flight.END] == Flight.LOST ? 100 : Craft.off(s, day);
+        return (s[Flight.END] == Flight.CAUGHT ? 1 + (SHIP ? 0.3 * s[Flight.FUEL] / Dive.FUEL : 0) : 0) + 0.5 / (1 + 0.3 * off);
     }
 
     static float[] fly(float[] numbers, long seed, Weather.Season season) {
+        return fly(numbers, seed, season, SHIP);
+    }
+
+    static float[] fly(float[] numbers, long seed, Weather.Season season, boolean ship) {
         var dice = new SplittableRandom(seed);
-        var day = Weather.day(dice, season);
-        return fly(numbers, day, Weather.arrival(dice));
+        var day = Weather.day(dice, season, ship);
+        return fly(numbers, day, Weather.arrival(dice, ship));
     }
 
     static float[] fly(float[] numbers, float[] day, float[] s) {
         var ask = new float[Flight.ASK];
         for (int i = 0; s[Flight.END] == 0; i++) {
             if (i % Flight.THINK == 0) {
-                Pilot.classic(s, day, numbers, ask);
+                Craft.classic(s, day, numbers, ask);
             }
-            Flight.step(s, day, ask);
-            Flight.judge(s, day);
+            Craft.step(s, day, ask);
+            Craft.judge(s, day);
         }
         return s;
     }

@@ -13,15 +13,25 @@ final class Futures implements AutoCloseable {
     static final int SHOWN = 72;
     static final int POINTS = 40;
 
-    private final Fleet fleet = new Fleet(FLIGHTS);
+    private final Fleet fleet;
     private final SplittableRandom dice = new SplittableRandom(20);
     double chance = Double.NaN;
     double millis;
 
-    Futures(FloatArray brain) {
+    Futures(FloatArray brain, boolean ship) {
+        fleet = new Fleet(FLIGHTS, ship);
         for (int i = 0; i < Brain.WEIGHTS; i++) {
             fleet.brain.set(i, brain.get(i));
         }
+    }
+
+    /** Flies nothing for one step, so that the kernel is ready. */
+    void warm() {
+        fleet.shape.set(Fleet.STEPS, 1);
+        fleet.start.init(0);
+        fleet.days.init(1);
+        fleet.fly();
+        fleet.shape.set(Fleet.STEPS, 7500);
     }
 
     // tag::futures[]
@@ -42,7 +52,7 @@ final class Futures implements AutoCloseable {
             }
             fleet.put(i, state, other);
         }
-        int most = Math.max((int) (1.15 * seconds(state) / Flight.STEP), 200);
+        int most = Math.max((int) (1.15 * (Craft.ship(day) ? state[Flight.Z] / 68 + 12 : seconds(state)) / Flight.STEP), 200);
         int every = Math.max(most / POINTS, 1);
         fleet.shape.set(Fleet.BRAIN, hand ? 0 : 1);
         fleet.shape.set(Fleet.TRAIL, every);

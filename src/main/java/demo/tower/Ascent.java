@@ -13,7 +13,7 @@ final class Ascent {
     static final double EARTH = 6_374_000;
     private static final double PULL = 3.986004e14;
     private static final double SPIN = 7.292115e-5;
-    private static final double[] AXIS = {0, SPIN * Math.cos(Math.toRadians(25.996)), SPIN * Math.sin(Math.toRadians(25.996))};
+    static final double[] AXIS = {0, SPIN * Math.cos(Math.toRadians(25.996)), SPIN * Math.sin(Math.toRadians(25.996))};
     private static final double STEP = 0.05;
 
     static final double BOOSTER_FUEL = 3_650_000;
@@ -68,7 +68,7 @@ final class Ascent {
         return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
     }
 
-    private static double[] unit(double... a) {
+    static double[] unit(double... a) {
         double size = Math.max(length(a), 1e-12);
         return new double[] {a[0] / size, a[1] / size, a[2] / size};
     }
@@ -227,6 +227,107 @@ final class Ascent {
         }
         way.add(new Moment(t, p.clone(), v.clone(), nose, fuel, 0, 0));
         return way;
+    }
+
+    /** On the way around the Earth with the engines off, for so many seconds. */
+    static List<Moment> coast(Moment from, double seconds) {
+        double[] p = from.p.clone();
+        double[] v = from.v.clone();
+        var way = new ArrayList<Moment>();
+        for (int i = 0; i * STEP <= seconds; i++) {
+            if (i % 5 == 0) {
+                way.add(new Moment(from.time + i * STEP, p.clone(), v.clone(), from.nose, from.fuel, 0, 0));
+            }
+            move(p, v, from.nose, 0, 0, SHIP_DRY + from.fuel, 1, STEP);
+        }
+        return way;
+    }
+
+    /** s for one time around the Earth. */
+    static double period(Moment m) {
+        double[] orbit = orbit(m.p, m.v);
+        double half = EARTH + (orbit[0] + orbit[1]) / 2;
+        return 2 * Math.PI * Math.sqrt(half * half * half / PULL);
+    }
+
+    static final double ENTRY = 120_000; // m, here the way back into the air begins
+    private static final double FLAT = 760; // m2 times the coefficient of the belly across the air when it is much faster than sound, guess
+
+    /**
+     * How the Ship comes back.
+     *
+     * @param west m along the ground from the tower to where it begins
+     * @param north m to the side
+     * @param speed over the ground, m/s
+     * @param down degrees below the horizon
+     * @param roll degrees that it leans to one side and then to the other, so that the lift does not carry it up again
+     */
+    record Home(double west, double north, double speed, double down, double roll) {
+    }
+
+    /** From the edge of the air to where the pilot takes over, 7 km up. EntrySolve finds the first two numbers. */
+    static final double DIVE = 7000; // m, here the pilot of the Ship takes over
+    static final Home HOME = new Home(4_983_317.7, 251_838.7, 7390, 1.1, 35);
+
+    static List<Moment> entry(Home home, double start, double low) {
+        double angle = home.west / EARTH;
+        double side = home.north / EARTH;
+        double r = EARTH + ENTRY;
+        double[] up = {-Math.sin(angle) * Math.cos(side), Math.sin(side), Math.cos(angle) * Math.cos(side)};
+        double[] east = unit(cross(new double[] {0, 1, 0}, up));
+        double[] p = {r * up[0], r * up[1], r * up[2] - EARTH};
+        double fall = Math.toRadians(home.down);
+        double[] v = new double[3];
+        for (int k = 0; k < 3; k++) {
+            v[k] = home.speed * (Math.cos(fall) * east[k] - Math.sin(fall) * up[k]);
+        }
+        double[] nose = null;
+        var way = new ArrayList<Moment>();
+        double t = start;
+        for (int i = 0; height(p) > low && i < 60_000; i++, t = start + i * STEP) {
+            double speed = length(v);
+            double high = height(p);
+            double[] to = unit(v);
+            up = unit(p[0], p[1], p[2] + EARTH);
+            // it looks up along its way, and to the sea when it falls straight down
+            double[] ref = {up[0] + 0.25, up[1], up[2]};
+            double along = ref[0] * to[0] + ref[1] * to[1] + ref[2] * to[2];
+            double[] lift = unit(ref[0] - along * to[0], ref[1] - along * to[1], ref[2] - along * to[2]);
+            double[] right = cross(to, lift);
+            double roll = Math.toRadians(home.roll) * smooth((speed - 500) / 900) * (1 - 2 * smooth((4900 - speed) / 500));
+            double[] over = new double[3];
+            for (int k = 0; k < 3; k++) {
+                over[k] = Math.cos(roll) * lift[k] + Math.sin(roll) * right[k];
+            }
+            double attack = Math.toRadians(68 + 22 * smooth((900 - speed) / 600));
+            double[] want = new double[3];
+            for (int k = 0; k < 3; k++) {
+                want[k] = Math.cos(attack) * to[k] + Math.sin(attack) * over[k];
+            }
+            nose = nose == null ? want : turn(nose, want, 6);
+            if (i % 5 == 0) {
+                way.add(new Moment(t, p.clone(), v.clone(), nose, Dive.FUEL, 0, 0));
+            }
+            // the air pushes across the hull
+            double sine = Math.sin(attack);
+            double mach = speed / 300;
+            double area = sine * sine * (Dive.BELLY + (FLAT - Dive.BELLY) * smooth((mach - 0.6) / 0.6));
+            double dense = high > 110_000 ? 0 : density(high);
+            double push = 0.5 * dense * speed * speed * area / (Dive.DRY_MASS + Dive.FUEL);
+            double[] a = fall(p, v);
+            for (int k = 0; k < 3; k++) {
+                a[k] += push * (-sine * to[k] + Math.cos(attack) * over[k]);
+                p[k] += STEP * (v[k] + 0.5 * STEP * a[k]);
+                v[k] += STEP * a[k];
+            }
+        }
+        way.add(new Moment(t, p.clone(), v.clone(), nose, Dive.FUEL, 0, 0));
+        return way;
+    }
+
+    /** Up to 40 km as for the pilot, above that it gets thinner by e every 7 km, near enough. */
+    static double density(double height) {
+        return height < 40_000 ? Flight.density((float) height) : Flight.density(40_000) * Math.exp((40_000 - height) / 7000);
     }
 
     /** The height of the highest and the lowest point of the orbit that begins here, m. */
