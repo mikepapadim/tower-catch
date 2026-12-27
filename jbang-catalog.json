@@ -1,0 +1,10 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "catch": {
+      "script-ref": "Demo.java",
+      "description": "Tower Catch: launch a Starship and catch both stages, flown and drawn by Java"
+    }
+  },
+  "templates": {}
+}

@@ -184,17 +184,11 @@ final class Mission {
         }
         if (steps % Flight.THINK == 0) {
             think(state, settings.pilot, ask);
-            if (rival != null) {
-                think(rival, Pilots.NETWORK, rivalAsk);
-            }
         }
+        rival(steps);
         steps++;
         Craft.step(state, day, ask);
         Craft.judge(state, day);
-        if (rival != null && rival[Flight.END] == 0) {
-            Flight.step(rival, day, rivalAsk);
-            Flight.judge(rival, day);
-        }
         if (state[Flight.RING] != ring) {
             if (ring == 0) {
                 say((ship ? "Engines on, to turn upright: %,.0f m, %.0f m/s" : "Landing burn at %,.0f m and %.0f m/s").formatted(foot(state)[2], speed()));
@@ -206,7 +200,21 @@ final class Mission {
         if (state[Flight.END] != 0) {
             result = result(state, day);
             say(result);
+            for (int i = steps; rival != null && rival[Flight.END] == 0; i++) { // the network flies its own to the end
+                rival(i);
+            }
         }
+    }
+
+    private void rival(int i) {
+        if (rival == null || rival[Flight.END] != 0) {
+            return;
+        }
+        if (i % Flight.THINK == 0) {
+            think(rival, Pilots.NETWORK, rivalAsk);
+        }
+        Flight.step(rival, day, rivalAsk);
+        Flight.judge(rival, day);
     }
 
     private void think(float[] s, Pilots pilot, float[] ask) {

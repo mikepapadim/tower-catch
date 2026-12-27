@@ -19,6 +19,7 @@ button[aria-pressed=true] { background: var(--hot); color: #2a1500; }
 #plan { top: 20px; left: 20px; width: min(330px, calc(100vw - 40px)); }
 h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 #plan p { margin: 4px 0 12px; color: var(--dim); }
+form { display: flex; gap: 6px; margin-bottom: 10px; } #wish { flex: 1; min-width: 0; padding: 9px 11px; } #wish::placeholder { color: #ffffff80; } #heard { margin: -2px 0 10px; font-size: 14px; line-height: 1.35; color: var(--dim); } #heard button { display: block; width: 100%; margin-top: 7px; } #report { display: block; margin-top: 8px; line-height: 1.4; }
 .main { background: var(--hot); color: #2a1500; font-weight: 800; } .main:hover { background: #ffbf80; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; } .row button { flex: 1; white-space: nowrap; } .legs { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 6px; align-items: center; } .legs b { margin-right: 4px; } .legs button { padding: 8px 4px; }
 .dials { display: grid; grid-template-columns: auto 1fr 74px; gap: 9px 11px; align-items: center; margin: 14px 0; } .dials label { color: var(--dim); } .dials output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -47,6 +48,8 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
 <section class="glass" id="plan">
     <h1>Tower Catch</h1>
     <p>Launch a Starship, and catch both of its stages. Java flies and draws all of it.</p>
+    <form id="form" autocomplete="off"><input id="wish" placeholder="Launch at dusk, strong sea wind" aria-label="Say how it should fly" maxlength="200"><button>Go</button></form>
+    <div id="heard" aria-live="polite" hidden></div>
     <div class="legs"><b>Booster</b><button data-leg="launch">Launch</button><button data-leg="staging">Separate</button><button data-leg="catch">Catch</button>
         <b>Ship</b><button data-leg="orbit">To orbit</button><button data-leg="entry">Re-entry</button><button data-leg="dive">Catch</button></div>
     <div class="dials">
@@ -62,7 +65,7 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
     <div id="stage" aria-live="polite">Starting</div>
     <div id="odds" hidden><b id="chance"></b><span id="of"></span></div>
     <ol id="events"></ol>
-    <div id="end" hidden><strong id="result"></strong><span id="rival"></span><div class="row"><button id="again">Again</button><button class="main" id="next">Now the Ship</button></div></div>
+    <div id="end" hidden><strong id="result"></strong><span id="rival"></span><span id="report" hidden></span><div class="row"><button id="again">Again</button><button class="main" id="next">Now the Ship</button></div></div>
 </section>
 <div class="glass" id="keys" hidden><kbd>W</kbd> <kbd>S</kbd> thrust &nbsp; <kbd>A</kbd> <kbd>D</kbd> lean along the coast &nbsp; <kbd>Q</kbd> to the tower, <kbd>E</kbd> away from it</div>
 <div class="glass" id="board">
@@ -126,6 +129,7 @@ function hear(now) {
   }
   $('end').hidden = !now.end; $('end').className = now.end === 1 ? 'good' : 'bad';
   $('result').textContent = now.result; $('rival').textContent = now.rival && `The network, from the same place in the same wind: ${now.rival[0].toLowerCase()}${now.rival.slice(1)}`;
+  if (!now.end) { commented = false; $('report').hidden = true; } else if (there && !commented) { commented = true; comment().catch(() => { }); }
   $('next').textContent = now.ship ? 'From the start' : 'Now the Ship';
   $('keys').hidden = now.settings.pilot !== 'YOU' || !!now.end;
   if (performance.now() - held > 600) { // not while someone moves them
@@ -172,6 +176,58 @@ document.querySelector('[data-go]').onclick = () => { go(began = 'yours'); canva
 $('again').onclick = () => go(began); $('next').onclick = () => go(began = news.ship ? 'launch' : 'orbit');
 all('button').forEach(b => b.addEventListener('click', mark));
 all('[data-rate]').forEach(b => b.onclick = () => say({rate: +b.dataset.rate}));
+
+// a sentence, which a language model on the CPU turns into the same settings
+let there = false, asked = 0, commented = false;
+const heard = (text, offer) => {
+  $('heard').hidden = !text; $('heard').textContent = text;
+  if (offer) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Download it once, 2.7 GB'; b.onclick = async () => { await fetch('/api/language', {method: 'POST'}); model(); }; $('heard').append(b); }
+};
+async function model() {
+  const now = await (await fetch('/api/language')).json();
+  there = now.there;
+  if (now.part >= 0) { heard(`Downloading the language model: ${Math.round(now.part * 100)} %`); setTimeout(model, 1000); }
+  else if (there) heard('The language model is ready. Say it again.');
+  else heard(now.problem || 'Sentences need a language model on this computer. The sliders do the same without it.', true);
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('wish').value.trim(), mine = ++asked;
+  if (!text) return;
+  heard('Reading your sentence, on the CPU');
+  try {
+    const answer = await fetch('/api/wish', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})});
+    if (!answer.ok) throw answer;
+    const {answer: a, works, seconds} = await answer.json();
+    if (mine !== asked) return;
+    if (!a) return model();
+    there = true;
+    const done = [], more = {};
+    if (a.date) $('date').value = a.date;
+    if (a.hour !== null) $('hour').value = a.hour;
+    if (a.wind !== null) $('wind').value = a.wind;
+    if (a.from !== null) $('from').value = a.from;
+    if (a.gusts !== null) $('gusts').value = a.gusts;
+    if (works) more.works = works;
+    if (a.pilot) more.pilot = a.pilot;
+    if (a.date || a.hour !== null) say({when: {date: $('date').value, hour: +$('hour').value}});
+    change(more);
+    if (a.date) done.push(a.date);
+    if (a.hour !== null) done.push($('hour-out').textContent);
+    if (a.wind !== null) done.push(`${$('wind-out').textContent} of wind`);
+    if (a.from !== null) done.push(`from the ${$('from-out').textContent}`);
+    if (works) done.push(`${works.filter(w => !w).length} engines out`);
+    if (a.pilot) done.push(a.pilot === 'HAND' ? 'pilot by hand' : 'neural network');
+    if (a.go) { go(began = a.go); mark(); done.push({launch: 'launch', staging: 'separation', catch: 'booster catch', orbit: 'the Ship to orbit', entry: 're-entry', dive: 'Ship catch', yours: 'you fly'}[a.go]); }
+    heard(done.length ? `Understood in ${seconds.toFixed(1)} s: ${done.join(', ')}` : 'Nothing in it that I can set. Try a time, a wind, or lost engines.');
+  } catch { if (mine === asked) heard('That did not work. The sliders still do.'); }
+};
+async function comment() { // after the flight, in words, from what was measured
+  const flight = news.result;
+  const {text} = await (await fetch('/api/report')).json();
+  if (news.end && news.result === flight && text) { $('report').textContent = text; $('report').hidden = false; }
+}
+fetch('/api/language').then(r => r.json()).then(now => { there = now.there; });
 
 // the camera
 const view = {shot: 'AUTO', turn: 0, tilt: 0, near: 1};
@@ -272,7 +328,7 @@ function lines() {
 }
 
 // the code
-const PARTS = {step: 'One step', kernel: 'The kernel', futures: 'Futures', think: 'The network', classic: 'Pilot by hand', rays: 'The rays', tower: 'The tower', look: 'The air', plan: 'The plan'};
+const PARTS = {step: 'One step', kernel: 'The kernel', futures: 'Futures', think: 'The network', classic: 'Pilot by hand', rays: 'The rays', tower: 'The tower', look: 'The air', plan: 'The plan', plasma: 'The glow', wish: 'A sentence', report: 'The comment'};
 for (const [part, name] of Object.entries(PARTS)) { const b = document.createElement('button'); b.textContent = name; b.dataset.part = part; b.onclick = () => code(part); $('code').querySelector('nav').append(b); }
 { const b = document.createElement('button'); b.textContent = 'Close'; b.onclick = () => $('show').click(); $('code').querySelector('nav').append(b); }
 async function code(part) {

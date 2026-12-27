@@ -118,6 +118,8 @@
                     <include>Shapes.java</include>
                     <include>Air.java</include>
                     <include>Eye.java</include>
+                    <include>Wish.java</include>
+                    <include>Report.java</include>
                 </includes>
             </resource>
         </resources>

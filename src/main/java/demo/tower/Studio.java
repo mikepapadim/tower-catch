@@ -67,6 +67,7 @@ public class Studio {
     private Mission mission;
     private Director director = new Director();
     private Mission.Settings settings = Mission.Settings.CALM;
+    private volatile News latest;
     private Instant liftoff;
     private double chosen = -1; // times the speed of the clock, or -1 for what suits the moment
     private double rate = 1;
@@ -92,6 +93,11 @@ public class Studio {
         if (thread != null) {
             thread.join(2000);
         }
+    }
+
+    /** What was said last about the flight, or null. */
+    News last() {
+        return latest;
     }
 
     Status status() {
@@ -256,6 +262,7 @@ public class Studio {
                 told = now;
                 status = new Status(true, "", status.device, picture, futures.millis);
                 var news = news();
+                latest = news;
                 pages.forEach(page -> page.news(news));
             }
             long rest = FRAME - (System.nanoTime() - now);
