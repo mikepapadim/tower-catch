@@ -40,6 +40,7 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
 #keys { bottom: 172px; left: 50%; translate: -50%; padding: 11px 18px; text-align: center; } #keys kbd { font: inherit; font-weight: 700; background: var(--raised); border-radius: 6px; padding: 1px 7px; }
 #foot { position: fixed; bottom: 8px; left: 20px; width: 330px; font-size: 12.5px; line-height: 1.35; color: #ffffffb8; text-shadow: 0 0 5px #000; } #foot a { color: inherit; }
 #code { inset: 20px 20px 20px auto; width: min(820px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 10px; z-index: 2; background: #0c1018f5; } #code nav { display: flex; gap: 6px; flex-wrap: wrap; } #code pre { margin: 0; overflow: auto; flex: 1; font: 13px/1.5 ui-monospace, monospace; }
+@media (max-width: 1000px) { #board { gap: 4px 14px; } #board > div b { font-size: 20px; } }
 @media (max-width: 1240px) { #views { bottom: 172px; } #foot { display: none; } }
 @media (max-width: 860px) { #plan .dials, #pilot, #plan p, #keys, #views, ol { display: none; } #story { top: auto; bottom: 176px; width: auto; left: 20px; padding: 10px 14px; } #board { grid-template-columns: 84px 1fr 1fr; width: calc(100vw - 40px); } #engines { width: 84px; height: 84px; grid-row: span 2; } #board > div b { font-size: 19px; } }
 </style>
@@ -225,7 +226,7 @@ $('form').onsubmit = async e => {
 async function comment() { // after the flight, in words, from what was measured
   const flight = news.result;
   const {text} = await (await fetch('/api/report')).json();
-  if (news.end && news.result === flight && text) { $('report').textContent = text; $('report').hidden = false; }
+  if (news.end && news.result === flight && text) { $('report').textContent = `In the words of the language model: ${text}`; $('report').hidden = false; }
 }
 fetch('/api/language').then(r => r.json()).then(now => { there = now.there; });
 
@@ -343,7 +344,7 @@ async function machine() {
     $('machine').textContent = `${now.device || 'GPU starting'}${now.picture ? `: ${now.picture.toFixed(1)} ms a picture` : ''}${now.futures ? `, ${now.futures.toFixed(1)} ms for 4,096 landings` : ''}. Java ${s.java}, page after ${(s.startMillis / 1000).toFixed(2)} s${s.aotCache ? ' with a Leyden AOT cache' : ''}.`;
   } catch { /* the socket tells when the server is gone */ }
 }
-window.__tower = {go, view, look, say, news: () => news};
+window.__tower = {go, view, look, say, news: () => news, where: () => spot(head[14], head[15], head[16])};
 setInterval(machine, 1500); machine(); connect(); requestAnimationFrame(frame);
 </script>
 </html>

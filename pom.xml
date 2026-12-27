@@ -60,22 +60,26 @@
             <groupId>io.github.beehive-lab</groupId>
             <artifactId>tornado-cublas</artifactId>
             <version>${tornadovm.version}</version>
+            <scope>test</scope> <!-- only the training needs it -->
         </dependency>
         <dependency>
             <groupId>io.github.beehive-lab</groupId>
             <artifactId>tornado-cudnn</artifactId>
             <version>${tornadovm.version}</version>
+            <scope>test</scope> <!-- only the training needs it -->
         </dependency>
         <!-- jitNN refers to it when it runs on Metal -->
         <dependency>
             <groupId>io.github.beehive-lab</groupId>
             <artifactId>tornado-mlx</artifactId>
             <version>${tornadovm.version}</version>
+            <scope>test</scope> <!-- only the training needs it -->
         </dependency>
         <dependency>
             <groupId>ai.beestream</groupId>
             <artifactId>jitnn-nn</artifactId>
             <version>${jitnn.version}</version>
+            <scope>test</scope> <!-- only the training needs it -->
         </dependency>
         <dependency>
             <groupId>com.qxotic</groupId>

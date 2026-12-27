@@ -43,10 +43,17 @@ class WordsTest {
     }
 
     @Test
-    void onlyMeasuredNumbersPass() {
-        var facts = List.of("Landing burn at 1,645 m and 387 m/s", "Caught: 1.1 m from the middle");
-        assertTrue(Report.honest("It lit at 1645 m and was caught 1.1 m from the middle.", facts));
-        assertFalse(Report.honest("It lit at 1,645 m, 25 seconds before the catch.", facts));
-        assertFalse(Report.honest("", facts));
+    void onlyWhatWasMeasuredPasses() {
+        var facts = List.of(new Report.Fact("Its engines lit for the landing at a height of 1,863 m.", "engine", "burn", "lit "), new Report.Fact("The arms caught it, 0.4 m from the middle.", "caught", "middle"));
+        assertTrue(Report.honest("The engines lit at 1863 m. The tower caught it 0.4 m from the middle.", facts, true));
+        assertFalse(Report.honest("It landed at 1,863 m. The tower caught it.", facts, true), "a true number in a wrong place");
+        assertFalse(Report.honest("The engines lit 25 seconds before the tower caught it.", facts, true), "a number that nobody measured");
+        assertFalse(Report.honest("The tower caught it.", facts, false), "the wrong end");
+        assertFalse(Report.honest("The booster was lost.", facts, true), "the wrong end");
+        assertFalse(Report.honest("A fine flight.", facts, true), "no end");
+        assertFalse(Report.honest("The engines failed. The tower caught it.", facts, true), "nobody said that");
+        assertFalse(Report.honest("Three engines lit. The tower caught it.", facts, true), "a number in words");
+        assertFalse(Report.honest("The tower caught it because the engines lit.", facts, true), "a cause");
+        assertFalse(Report.honest("", facts, true));
     }
 }

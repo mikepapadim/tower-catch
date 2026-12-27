@@ -3,9 +3,7 @@ package demo.tower;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import io.quarkus.runtime.Quarkus;
@@ -89,25 +87,8 @@ public class TowerApi {
     @Path("/report")
     public Told report() throws InterruptedException {
         var flight = studio.last();
-        String said = flight == null || flight.end() == 0 ? null : language.tell(facts(flight));
+        String said = flight == null || flight.end() == 0 ? null : language.tell(Report.facts(flight), flight.end() == Flight.CAUGHT);
         return new Told(said == null ? "" : said);
-    }
-
-    private static List<String> facts(Studio.News flight) {
-        var s = flight.settings();
-        var facts = new ArrayList<String>();
-        facts.add("Stage: " + (flight.ship() ? "the Ship" : "the booster"));
-        facts.add("Pilot: " + switch (s.pilot()) {
-            case NETWORK -> "the neural network";
-            case HAND -> "the classic program, written by hand";
-            case YOU -> "the visitor";
-        });
-        facts.add(String.format(Locale.ROOT, "Wind: %.0f m/s, gusts of %.0f m/s", s.wind(), s.gusts()));
-        flight.events().stream().skip(Math.max(flight.events().size() - 7, 0)).forEach(e -> facts.add(e.what()));
-        if (!flight.rival().isEmpty()) {
-            facts.add("The neural network from the same place: " + flight.rival());
-        }
-        return facts;
     }
 
     @GET

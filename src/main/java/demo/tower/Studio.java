@@ -59,20 +59,17 @@ public class Studio {
     private volatile boolean open = true;
     private Thread thread;
 
-    private Eye eye;
-    private Scene scene;
+    private Crew crew;
     private Futures futures;
     private Futures[] both; // of the booster and of the Ship
     private FloatArray[] brains;
     private Mission mission;
-    private Director director = new Director();
     private Mission.Settings settings = Mission.Settings.CALM;
     private volatile News latest;
     private Instant liftoff;
     private double chosen = -1; // times the speed of the clock, or -1 for what suits the moment
     private double rate = 1;
     private long seed = System.nanoTime();
-    private double gone;
     private double picture;
 
     void start(@Observes StartupEvent event) {
@@ -127,10 +124,10 @@ public class Studio {
 
     void view(Director.Shot shot, double turn, double tilt, double near) {
         wishes.add(() -> {
-            director.shot = shot;
-            director.turn = turn;
-            director.tilt = tilt;
-            director.near = near;
+            crew.director.shot = shot;
+            crew.director.turn = turn;
+            crew.director.tilt = tilt;
+            crew.director.near = near;
         });
     }
 
@@ -165,8 +162,7 @@ public class Studio {
         }
         var start = yours ? new Mission.Settings(settings.wind(), settings.from(), settings.gusts(), settings.works(), Mission.Pilots.NETWORK) : settings;
         mission = new Mission(brains[ship ? 1 : 0], start, ++seed, ship);
-        gone = 0;
-        scene.clear();
+        crew.begin();
         rate = 1;
         chosen = -1;
         switch (from) {
@@ -208,10 +204,8 @@ public class Studio {
     }
 
     private void run() throws InterruptedException {
-        System.getProperties().putIfAbsent("jitnn.backend", "tornado");
         TornadoRuntimeProvider.setProperty(RuntimeFlags.DEVICE_MEMORY, MEMORY); // before the first plan
-        eye = new Eye(new Sky(), WIDTH, HEIGHT);
-        scene = new Scene(eye);
+        crew = new Crew(new Eye(new Sky(), WIDTH, HEIGHT));
         brains = new FloatArray[] {Brain.load("/booster.bin"), Brain.load("/ship.bin")};
         both = new Futures[] {new Futures(brains[0], false), new Futures(brains[1], true)};
         for (var one : both) { // the GPU compiles now, not in the middle of a flight
@@ -221,7 +215,7 @@ public class Studio {
         liftoff = moment(today, evening(today, 6));
         begin("launch");
         draw(0.02);
-        status = new Status(true, "", eye.device(), 0, 0);
+        status = new Status(true, "", crew.eye.device(), 0, 0);
         LOG.infof("first picture after %d ms, on %s", Start.millis(), status.device);
         var frame = ByteBuffer.allocate(HEAD + 4 * WIDTH * HEIGHT).order(ByteOrder.LITTLE_ENDIAN);
         long last = System.nanoTime();
@@ -272,7 +266,7 @@ public class Studio {
         }
         both[0].close();
         both[1].close();
-        eye.close();
+        crew.eye.close();
     }
 
     /** Dull parts go by faster. */
@@ -289,67 +283,8 @@ public class Studio {
     }
 
     private void draw(double seconds) {
-        var real = mission.main();
-        var place = Place.below(real.middle());
-        var main = place.pose(real);
-        var other = mission.other();
-        var sky = Sky.at(liftoff.plusMillis((long) (mission.time * 1000)));
-        if (place != Place.TOWER) {
-            sky = sky.seen(place.m());
-        }
-        boolean ship = mission.ship;
-        boolean stack = mission.time < Ascent.APART && !ship;
-        director.follow(main, stack ? Flight.LENGTH + Shapes.SHIP : ship ? Shapes.SHIP : Flight.LENGTH, mission.time, seconds, mission.state != null, ship);
-        scene.place(place);
-        scene.eye(director.eye(), director.to(), director.degrees());
-        scene.light(sky, Math.max(main.middle()[2], director.eye()[2]));
-        if (mission.gone()) {
-            gone += seconds;
-            double fire = 160 * Math.exp(-gone * 0.9);
-            scene.put(0, 3, new double[] {main.middle()[0], main.middle()[1], 32}, new double[] {1, 0, 0, 0, 1, 0, 0, 0, 1}, fire, 33, 0);
-            scene.steam(seconds, 33 * Math.exp(-gone * 0.4), 0, main.middle());
-            scene.nothing(1);
-        } else {
-            put(ship ? 1 : 0, main, ship);
-            scene.steam(seconds, place == Place.TOWER ? main.fire() : 0, main.foot()[2], new double[] {0, 0, 0});
-            if (other == null) {
-                scene.nothing(ship ? 0 : 1);
-            } else {
-                put(ship ? 0 : 1, place.pose(other), !ship);
-            }
-        }
-        scene.time(mission.time + 100, (int) (System.nanoTime() >> 20), arms());
-        long start = System.nanoTime();
-        eye.look();
-        double took = (System.nanoTime() - start) / 1e6;
+        double took = crew.draw(mission, liftoff, seconds);
         picture = picture == 0 || picture > 50 ? took : 0.95 * picture + 0.05 * took;
-    }
-
-    private void put(int which, Mission.Pose pose, boolean ship) {
-        float[] s = mission.state;
-        double height = pose.middle()[2];
-        double speed = Ascent.length(mission.velocity());
-        double heat = Math.sqrt(Ascent.density(Math.max(height, 0))) * speed * speed * speed;
-        if (ship) {
-            scene.put(which, 2, pose.foot(), pose.axes(), pose.fire(), pose.engines(), mission.entry() ? Math.clamp(heat / 2.6e9 - 0.03, 0, 1) : 0, mission.flaps());
-        } else {
-            boolean live = s != null && !mission.ship;
-            boolean back = mission.time > Ascent.APART && height < 60_000 && !mission.ship;
-            scene.put(which, 1, pose.foot(), pose.axes(), pose.fire(), pose.engines(), back ? Math.clamp(heat / 1e9 - 0.05, 0, 0.5) : 0, live ? 0.4f * s[Flight.FIN_Y] : 0, live ? -0.4f * s[Flight.FIN_X] : 0,
-                    live ? 0.4f * s[Flight.FIN_X] : 0);
-        }
-    }
-
-    /** How far the arms are open: they close when it is between them. */
-    private double arms() {
-        if (mission.state == null) {
-            return mission.time < 300 ? 0.62 : 0.4;
-        }
-        if (mission.end() == Flight.CAUGHT) {
-            return 0;
-        }
-        double above = mission.state[Flight.Z] + (mission.ship ? 17 : 30) - Flight.ARMS;
-        return 0.4 * Ascent.smooth((above - 2) / 45);
     }
 
     private byte[] pack(ByteBuffer frame) {
@@ -358,15 +293,15 @@ public class Studio {
         double[] middle = Place.below(pose.middle()).point(pose.middle());
         frame.putInt(1);
         for (int k = 0; k < 13; k++) {
-            frame.putFloat(eye.view.get(k));
+            frame.putFloat(crew.eye.view.get(k));
         }
         for (int k = 0; k < 3; k++) {
-            frame.putFloat((float) (middle[k] - director.eye()[k]));
+            frame.putFloat((float) (middle[k] - crew.director.eye()[k]));
         }
         frame.position(HEAD);
         var pixels = frame.asIntBuffer();
         for (int i = 0; i < WIDTH * HEIGHT; i++) {
-            pixels.put(i, eye.picture.get(i));
+            pixels.put(i, crew.eye.picture.get(i));
         }
         return frame.array().clone();
     }
@@ -381,7 +316,7 @@ public class Studio {
         double chance = futures.chance;
         return new News(mission.ship, stage(), mission.time, Ascent.length(v), height, Ascent.EARTH * Math.atan2(Math.hypot(pose.middle()[0], pose.middle()[1]), pose.middle()[2] + Ascent.EARTH), mission.fuel(), lit(pose), pose.fire(),
                 Math.toDegrees(Math.acos(Math.clamp(pose.axes()[8], -1, 1))), Double.isNaN(chance) ? null : chance, mission.end(), mission.result(), rival,
-                List.copyOf(mission.events()), settings, director.shot.name(), chosen < 0 ? "auto" : String.valueOf(chosen), local.toLocalDate().toString(), local.toLocalTime().toSecondOfDay() / 3600.0,
+                List.copyOf(mission.events()), settings, crew.director.shot.name(), chosen < 0 ? "auto" : String.valueOf(chosen), local.toLocalDate().toString(), local.toLocalTime().toSecondOfDay() / 3600.0,
                 sky.sun().height(), above(sky), picture, futures.millis);
     }
 

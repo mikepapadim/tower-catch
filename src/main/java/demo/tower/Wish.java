@@ -31,17 +31,21 @@ final class Wish {
     // tag::wish[]
     static final SystemMessage FORM = SystemMessage.from("""
             Someone says how they want to see a rocket fly. Answer with JSON on one line and nothing else. Leave out every field the sentence says nothing about.
+            craft: ship if the sentence has the word ship, spaceship or upper stage, in any language; booster if it has booster or first stage.
+            part: launch if the sentence has launch, take-off, liftoff or start, also as a noun or in another language (starten, décollage); separation; orbit; entry for re-entry; catch for catch, landing or coming down.
             event: one of dawn, sunrise, morning, noon, afternoon, sunset, dusk, night, midnight. Evening is sunset.
             clock: a time such as 17:30, only if the sentence has one.
-            month: 1 to 12, only if a month or a date is named. day: of the month, only if named.
-            wind: one of none, light, medium, strong, storm; or the number if it is given in m/s.
+            month: 1 to 12, only if a month or a date is named; July is 7. day: of the month, only if named, and never without month.
+            wind: if the sentence gives a speed in m/s, that number; else one of none, light, medium, strong, storm. Calm is none.
             from: where the wind comes from: north, north-east, east, south-east, south, south-west, west, north-west. Wind from the sea is east, from the land west.
             gusts: one of none, light, strong; only if gusts are named.
-            lost: how many engines fail, are lost, off or broken.
-            craft: booster or ship, only if named. The upper stage is the ship.
-            part: one of launch, separation, orbit, entry, catch; only if the sentence says where to begin. Landing is catch.
-            pilot: network, hand for the classic one, or me if the person wants to steer.
-            Example: "Launch at dusk, storm from the south, two engines dead" is {"event":"dusk","wind":"storm","from":"south","lost":2,"part":"launch"}
+            lost: how many engines fail, are lost, off, dead or broken.
+            pilot: network for the neural network or AI; hand for the classic, old or hand-written program; me only if the person says I or myself.
+            "Launch at dusk, storm from the south, two engines dead" is {"part":"launch","event":"dusk","wind":"storm","from":"south","lost":2}
+            "Can the old program land the spaceship in 8 m/s of wind?" is {"craft":"ship","part":"catch","wind":8,"pilot":"hand"}
+            "A night launch on 3 March" is {"part":"launch","event":"night","month":3,"day":3}
+            "I fly the first stage" is {"craft":"booster","pilot":"me"}
+            If the sentence is about something else, the answer is {}
             The sentence can be in any language.""");
 
     static Answer ask(ChatModel model, String sentence) {

@@ -78,8 +78,8 @@ public class Language {
     }
 
     /** The flight in a few words, or null if there is no model, or if it says something that was not measured. */
-    String tell(List<String> facts) throws InterruptedException {
-        return ask(models -> Report.ask(models.report, facts));
+    String tell(List<Report.Fact> facts, boolean caught) throws InterruptedException {
+        return ask(models -> Report.ask(models.report, facts, caught));
     }
 
     private <T> T ask(Function<Models, T> what) throws InterruptedException {

@@ -205,7 +205,7 @@ final class Picture {
         float iy = 1 / (TornadoMath.abs(dy) < 1e-6f ? 1e-6f : dy);
         float iz = 1 / (TornadoMath.abs(dz) < 1e-6f ? 1e-6f : dz);
         float x1 = (-170 - ox) * ix;
-        float x2 = (12 - ox) * ix;
+        float x2 = (18 - ox) * ix;
         float y1 = (-30 - oy) * iy;
         float y2 = (30 - oy) * iy;
         float z1 = (-22 - oz) * iz;

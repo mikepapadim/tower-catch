@@ -10,15 +10,12 @@
 //DEPS io.github.beehive-lab:tornado-api:8.3.1-jdk22plus
 //DEPS io.github.beehive-lab:tornado-runtime:8.3.1-jdk22plus
 //DEPS io.github.beehive-lab:tornado-drivers-cuda:8.3.1-jdk22plus
-//DEPS io.github.beehive-lab:tornado-cublas:8.3.1-jdk22plus
-//DEPS io.github.beehive-lab:tornado-cudnn:8.3.1-jdk22plus
 //DEPS io.github.beehive-lab:tornado-drivers-metal:8.3.1-jdk22plus
-//DEPS io.github.beehive-lab:tornado-mlx:8.3.1-jdk22plus
-//DEPS ai.beestream:jitnn-nn:0.3.0
 //SOURCES src/main/java/demo/tower/Air.java
 //SOURCES src/main/java/demo/tower/Ascent.java
 //SOURCES src/main/java/demo/tower/Brain.java
 //SOURCES src/main/java/demo/tower/Craft.java
+//SOURCES src/main/java/demo/tower/Crew.java
 //SOURCES src/main/java/demo/tower/Director.java
 //SOURCES src/main/java/demo/tower/Dive.java
 //SOURCES src/main/java/demo/tower/Eye.java
