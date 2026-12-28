@@ -117,6 +117,23 @@ final class Pilot {
             most = TornadoMath.min(0.03f + n[LEAN_END] * TornadoMath.max(height, 0), n[LEAN]);
         }
 
+        lean(s, day, n, ask, sx, sy, most);
+    }
+    // end::classic[]
+
+    /** Leans it so that it speeds up sideways by sx and sy, in m/s2, if that takes no more than the largest lean. */
+    private static void lean(float[] s, float[] day, float[] n, float[] ask, float sx, float sy, float most) {
+        float mass = day[Flight.DRY] + s[Flight.FUEL];
+        float w = s[Flight.QW];
+        float x = s[Flight.QX];
+        float y = s[Flight.QY];
+        float q = s[Flight.QZ];
+        float nx = 2 * (x * q + w * y);
+        float ny = 2 * (y * q - w * x);
+        float speed = TornadoMath.sqrt(s[Flight.VX] * s[Flight.VX] + s[Flight.VY] * s[Flight.VY] + s[Flight.VZ] * s[Flight.VZ]);
+        float dynamic = 0.5f * Flight.density(s[Flight.Z]) * speed * speed;
+        float engine = Flight.ENGINE_VACUUM - Flight.ENGINE_AIR * Flight.pressure(s[Flight.Z]);
+        float drag = Flight.drag(speed / (20.0468f * TornadoMath.sqrt(Flight.temperature(s[Flight.Z])))) * Flight.shield(s[Flight.THRUST] * engine, dynamic);
         // leaning: the thrust pulls to where the nose points, the air pushes to the other side, and only as far as the hull does not follow its way
         float calmX = -s[Flight.VX] / speed;
         float calmY = -s[Flight.VY] / speed;
@@ -138,7 +155,6 @@ final class Pilot {
 
         turn(s, day, n, ask, tx, ty);
     }
-    // end::classic[]
 
     // tag::turn[]
     /** Turns the nose to where its x and y are tx and ty. */
@@ -184,18 +200,32 @@ final class Pilot {
     }
     // end::turn[]
 
-    /** A person says how much thrust and where to; the computer on board holds the lean, as in every rocket. @param x from -1 to 1 */
-    static void yours(float[] s, float[] day, float[] n, float[] ask, float thrust, float x, float y) {
-        float down = TornadoMath.max(-s[Flight.VZ], 1);
-        float half = 0.5f * Flight.density(s[Flight.Z]) * down * down;
-        boolean burns = s[Flight.THRUST] * 2_452_000 > half * Flight.FACE * 2;
-        float speed = TornadoMath.max(down, 30);
-        // with the engines off the air pushes to the other side
-        float tx = burns ? 0.16f * x : -s[Flight.VX] / speed - 0.12f * x;
-        float ty = burns ? 0.16f * y : -s[Flight.VY] / speed - 0.12f * y;
-        turn(s, day, n, ask, tx, ty);
-        ask[Flight.ASK_THRUST] = thrust;
+    // tag::yours[]
+    /**
+     * A person flies the last metres on three engines: the keys move the point that it flies to, and say how hard it brakes. The computer finds the lean
+     * and the thrust for it.
+     *
+     * @param push 1 brakes: hard while it is fast, then ever softer, down to 2 m/s; 0 keeps the speed; -1 sinks faster
+     * @param toX  where its catch points should go, in m from the middle of the arms
+     */
+    static void yours(float[] s, float[] day, float[] n, float[] ask, float push, float toX, float toY) {
+        float up = Flight.FINS - Flight.middle(day[Flight.DRY], s[Flight.FUEL]);
+        float height = TornadoMath.max(s[Flight.Z] + up - Flight.ARMS, 0);
+        float awayX = clamp(toX - s[Flight.X] - up * 2 * (s[Flight.QX] * s[Flight.QZ] + s[Flight.QW] * s[Flight.QY]), 20);
+        float awayY = clamp(toY - s[Flight.Y] - up * 2 * (s[Flight.QY] * s[Flight.QZ] - s[Flight.QW] * s[Flight.QX]), 20);
+        float learn = n[LEARN] * Flight.THINK * Flight.STEP; // the push of the wind
+        s[Flight.MEMORY_X] = clamp(s[Flight.MEMORY_X] + learn * clamp(awayX, 5), 0.4f);
+        s[Flight.MEMORY_Y] = clamp(s[Flight.MEMORY_Y] + learn * clamp(awayY, 5), 0.4f);
+        lean(s, day, n, ask, n[HOLD_3] * awayX - n[CALM_3] * s[Flight.VX] + s[Flight.MEMORY_X], n[HOLD_3] * awayY - n[CALM_3] * s[Flight.VY] + s[Flight.MEMORY_Y],
+                TornadoMath.min(0.03f + n[LEAN_END] * height, 0.4f));
+
+        float down = -s[Flight.VZ];
+        float slower = push > 0 ? push * 0.6f * (down - 2) : 3 * push; // m/s2
+        float drag = 0.5f * Flight.density(s[Flight.Z]) * down * down * Flight.FACE * 0.5f;
+        float engine = Flight.ENGINE_VACUUM - Flight.ENGINE_AIR * Flight.pressure(s[Flight.Z]);
+        ask[Flight.ASK_THRUST] = TornadoMath.max((day[Flight.DRY] + s[Flight.FUEL]) * (9.8f + slower) - drag, 0) / engine;
     }
+    // end::yours[]
 
     private static float clamp(float value, float most) {
         return TornadoMath.min(TornadoMath.max(value, -most), most);

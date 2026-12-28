@@ -34,7 +34,7 @@ public class TowerSocket {
     public record When(String date, double hour) {
     }
 
-    /** One of these is not null, or none. {@code stick} is x, y and the thrust; {@code push} a gust in m/s. */
+    /** One of these is not null, or none. {@code stick} is x, y and the brake, each from -1 to 1; {@code push} a gust in m/s. */
     public record Said(Mission.Settings settings, When when, View view, float[] push, float[] stick, String go, Double rate) {
     }
 
@@ -121,7 +121,7 @@ public class TowerSocket {
             studio.push((float) (said.push[0] / size), (float) (said.push[1] / size));
         }
         if (said.stick != null && said.stick.length == 3 && finite(said.stick[0], said.stick[1], said.stick[2])) {
-            studio.stick(Math.clamp(said.stick[0], -1, 1), Math.clamp(said.stick[1], -1, 1), Math.clamp(said.stick[2], 0, 13));
+            studio.stick(Math.clamp(said.stick[0], -1, 1), Math.clamp(said.stick[1], -1, 1), Math.clamp(said.stick[2], -1, 1));
         }
         if (said.go != null) {
             studio.go(said.go);

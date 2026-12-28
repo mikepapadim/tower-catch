@@ -39,7 +39,7 @@ public class Studio {
 
     /** What the page says about the flight. {@code chance} is null while nobody can say. */
     public record News(boolean ship, String stage, double time, double speed, double height, double away, double fuel, String lit, double thrust, double tilt, Double chance, int end, String result, String rival,
-            List<Mission.Event> events, Mission.Settings settings, String shot, String rate, String when, double hour, double sun, String sky, double picture, double futures) {
+            List<Mission.Event> events, Mission.Settings settings, String shot, String rate, String when, double hour, double sun, String sky, double picture, double futures, float[] to) {
     }
 
     /** Someone who looks. */
@@ -147,7 +147,7 @@ public class Studio {
         wishes.add(() -> chosen = times);
     }
 
-    /** @param from "launch", "staging", "catch", or "yours", which leaves the last kilometres to a person; for the Ship "orbit", "entry" or "dive" */
+    /** @param from "launch", "staging", "catch", or "yours", which leaves the last few hundred metres to a person; for the Ship "orbit", "entry" or "dive" */
     void go(String from) {
         wishes.add(() -> begin(from));
     }
@@ -169,10 +169,7 @@ public class Studio {
             case "staging" -> mission.go(128 - Mission.START);
             case "catch" -> mission.go(Mission.LIVE - 4 - Mission.START);
             case "yours" -> {
-                mission.go(Mission.LIVE - Mission.START);
-                while (mission.state[Flight.Z] > 5000) {
-                    mission.go(0.1);
-                }
+                mission.toThree();
                 mission.change(settings);
             }
             case "entry" -> {
@@ -317,7 +314,7 @@ public class Studio {
         return new News(mission.ship, stage(), mission.time, Ascent.length(v), height, Ascent.EARTH * Math.atan2(Math.hypot(pose.middle()[0], pose.middle()[1]), pose.middle()[2] + Ascent.EARTH), mission.fuel(), lit(pose), pose.fire(),
                 Math.toDegrees(Math.acos(Math.clamp(pose.axes()[8], -1, 1))), Double.isNaN(chance) ? null : chance, mission.end(), mission.result(), rival,
                 List.copyOf(mission.events()), settings, crew.director.shot.name(), chosen < 0 ? "auto" : String.valueOf(chosen), local.toLocalDate().toString(), local.toLocalTime().toSecondOfDay() / 3600.0,
-                sky.sun().height(), above(sky), picture, futures.millis);
+                sky.sun().height(), above(sky), picture, futures.millis, settings.pilot() == Mission.Pilots.YOU ? new float[] {mission.toX, mission.toY, Flight.ARMS} : null);
     }
 
     private static String above(Sky.Moment sky) {

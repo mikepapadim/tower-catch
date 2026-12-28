@@ -41,7 +41,7 @@ Median, and best case for the picture: when the driver has to compile the kernel
 - **Sound**, if you press the button or `M`. The browser makes it from the numbers of the flight: the thrust, the speed, the distance to the camera and the air in between. From outside, the Ship is almost silent in space; aboard, you hear its engines through the hull.
 - **Make it hard.** Set wind and gusts, click an engine to switch it off, or drag from the rocket to hit it with a gust.
 - **The green lines** are possible futures. Several times a second, the GPU flies the rest of the way 4,096 times, each with other gusts, and the page shows how many end in the arms.
-- **Fly it yourself**, against the network from the same place in the same wind.
+- **Fly it yourself**: the last 450 metres, on three engines. `W` brakes, `S` lets it sink faster, and the arrow keys move the point that it flies to. The network flies the same from the same place in the same wind, for comparison. A stand-in for a person, which sees everything 0.2 to 0.7 s late and can only hold keys, caught 41 of 50 at the wind that the demo starts with. Strong wind from the sea pushes towards the tower: at 11 m/s it was 6 of 50. Without the arrow keys it never caught one. [`Person`](src/test/java/demo/tower/Person.java)
 - **The sky** is that of the day and hour you choose: 15,597 stars, the Milky Way, the Sun, the Moon and the planets where they stand.
 
 ## How well it flies

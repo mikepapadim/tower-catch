@@ -22,7 +22,7 @@ final class Comments {
             while (mission.end() == 0) {
                 mission.go(0.2);
             }
-            var news = new Studio.News(ship, "", 0, 0, 0, 0, 0, "", 0, 0, null, mission.end(), mission.result(), "", mission.events(), settings, "", "", "", 0, 0, "", 0, 0);
+            var news = new Studio.News(ship, "", 0, 0, 0, 0, 0, "", 0, 0, null, mission.end(), mission.result(), "", mission.events(), settings, "", "", "", 0, 0, "", 0, 0, null);
             var facts = Report.facts(news);
             String said = model.chat(UserMessage.from(String.join("\n", facts.stream().map(Report.Fact::text).toList()))).aiMessage().text().strip();
             boolean good = Report.honest(said, facts, mission.end() == Flight.CAUGHT);

@@ -57,6 +57,7 @@ final class Mission {
     private static final List<Ascent.Moment> ENTRY = Ascent.entry(Ascent.HOME, BACK, Ascent.DIVE);
     static final double DIVE = ENTRY.getLast().time(); // s, from here on the pilot flies the Ship
     private static final List<Event> SHIP_BOOK = shipBook();
+    private static final float REACH = 5; // m/s, how fast a key moves the point that it flies to
     private static final double STACK = 40; // m, from the foot of the rocket to the point that the way up follows
     private static final List<Event> BOOK = book();
 
@@ -81,9 +82,11 @@ final class Mission {
     private float ring;
     private double since; // s after the end
     private String result = "";
-    float thrust = 0; // what the person asks for
+    float thrust; // what the person asks for: 1 brakes, -1 sinks faster
     float stickX;
     float stickY;
+    float toX; // where the person wants it, in m from the middle of the arms
+    float toY;
 
     Mission(FloatArray brain, Settings settings, long seed, boolean ship) {
         this.brain = brain;
@@ -115,7 +118,9 @@ final class Mission {
             }
             if (now.pilot != before.pilot) {
                 rival = now.pilot == Pilots.YOU ? state.clone() : null;
-                thrust = state[Flight.THRUST];
+                thrust = 0;
+                toX = state[Flight.X] + 2 * state[Flight.VX];
+                toY = state[Flight.Y] + 2 * state[Flight.VY];
                 say(switch (now.pilot) {
                     case YOU -> "You fly";
                     case HAND -> "The pilot by hand flies";
@@ -206,6 +211,14 @@ final class Mission {
         }
     }
 
+    /** To the moment when three engines are left, a few hundred metres above the arms: from there a person can fly it. */
+    void toThree() {
+        go(LIVE - START);
+        while (state[Flight.RING] != 3 && end() == 0) {
+            go(0.05);
+        }
+    }
+
     private void rival(int i) {
         if (rival == null || rival[Flight.END] != 0) {
             return;
@@ -224,7 +237,11 @@ final class Mission {
                 Brain.think(brain, zeros, Brain.NEURONS, 0, 0, in, one, two, ask);
             }
             case HAND -> Craft.classic(s, day, ship ? Dive.NUMBERS : Pilot.NUMBERS, ask);
-            case YOU -> Pilot.yours(s, day, Pilot.NUMBERS, ask, thrust, stickX, stickY);
+            case YOU -> {
+                toX = Math.clamp(toX + stickX * REACH * Flight.THINK * Flight.STEP, -40, 40);
+                toY = Math.clamp(toY + stickY * REACH * Flight.THINK * Flight.STEP, -40, 40);
+                Pilot.yours(s, day, Pilot.NUMBERS, ask, thrust, toX, toY);
+            }
         }
     }
 

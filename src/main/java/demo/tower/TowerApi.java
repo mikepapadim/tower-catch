@@ -28,7 +28,7 @@ public class TowerApi {
 
     private static final Map<String, String> CODE = Map.ofEntries(
             Map.entry("step", "Flight"), Map.entry("kernel", "Fleet"), Map.entry("futures", "Futures"), Map.entry("think", "Brain"),
-            Map.entry("classic", "Pilot"), Map.entry("rays", "Picture"), Map.entry("tower", "Shapes"), Map.entry("look", "Air"),
+            Map.entry("classic", "Pilot"), Map.entry("yours", "Pilot"), Map.entry("rays", "Picture"), Map.entry("tower", "Shapes"), Map.entry("look", "Air"),
             Map.entry("plan", "Eye"), Map.entry("plasma", "Picture"), Map.entry("wish", "Wish"), Map.entry("report", "Report"));
     private static volatile long startMillis;
 

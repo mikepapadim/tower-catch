@@ -68,7 +68,7 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
     <ol id="events"></ol>
     <div id="end" hidden><strong id="result"></strong><span id="rival"></span><span id="report" hidden></span><div class="row"><button id="again">Again</button><button class="main" id="next">Now the Ship</button></div></div>
 </section>
-<div class="glass" id="keys" hidden><kbd>W</kbd> <kbd>S</kbd> thrust &nbsp; <kbd>A</kbd> <kbd>D</kbd> lean along the coast &nbsp; <kbd>Q</kbd> to the tower, <kbd>E</kbd> away from it</div>
+<div class="glass" id="keys" hidden>Hold <kbd>W</kbd> to brake, <kbd>S</kbd> to sink faster. Move the orange ring onto the green one with <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></div>
 <div class="glass" id="board">
     <svg id="engines" viewBox="-5 -5 10 10" role="img" aria-label="Engines"></svg>
     <div><b id="clock">T-0:05</b><span id="pace"></span></div>
@@ -275,14 +275,16 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); view.near = clamp(vi
 
 // the hands of a person
 const stick = [0, 0, 0], keys = new Set();
-addEventListener('keydown', e => { if (e.target.matches?.('input')) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k)) keys.add(k); if (k === 'm' && !e.repeat) $('sound').click(); if (e.key === 'Escape' && !$('code').hidden) $('show').click(); });
+addEventListener('keydown', e => { if (e.target.matches?.('input')) return; const k = e.key.toLowerCase(); if ('wsad'.includes(k) || k.startsWith('arrow')) { keys.add(k); if (k !== 'm' && news?.settings.pilot === 'YOU') e.preventDefault(); } if (k === 'm' && !e.repeat) $('sound').click(); if (e.key === 'Escape' && !$('code').hidden) $('show').click(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 function hands(step) {
   if (news?.settings.pilot !== 'YOU' || news.end) return;
   const to = (is, want) => is + clamp(want - is, -step * 4, step * 4);
-  stick[0] = to(stick[0], keys.has('e') - keys.has('q')); stick[1] = to(stick[1], keys.has('d') - keys.has('a'));
-  stick[2] = clamp(stick[2] + step * 9 * (keys.has('w') - keys.has('s')), 0, 13);
-  if (!keys.has('w') && stick[2] < 1) stick[2] = 0;
+  // as one sees it: to the right, and away from the eye
+  const right = (keys.has('arrowright') || keys.has('d')) - (keys.has('arrowleft') || keys.has('a')), away = keys.has('arrowup') - keys.has('arrowdown'), flat = head && Math.hypot(head[10], head[11]) || 1;
+  if (!head) return;
+  stick[0] = to(stick[0], clamp(right * head[4] + away * head[10] / flat, -1, 1)); stick[1] = to(stick[1], clamp(right * head[5] + away * head[11] / flat, -1, 1));
+  stick[2] = to(stick[2], keys.has('w') - keys.has('s'));
   say({stick});
 }
 
@@ -354,14 +356,33 @@ function lines() {
     ink.strokeStyle = ink.fillStyle = '#fff'; ink.lineWidth = 4; ink.lineCap = 'round'; ink.beginPath(); ink.moveTo(x, y); ink.lineTo(ex, ey); ink.moveTo(ex - 16 * Math.cos(a - .5), ey - 16 * Math.sin(a - .5)); ink.lineTo(ex, ey); ink.lineTo(ex - 16 * Math.cos(a + .5), ey - 16 * Math.sin(a + .5)); ink.stroke();
     ink.font = '700 17px Figtree'; ink.fillText(`${v.toFixed(0)} m/s`, ex + 14, ey + 6);
   }
-  if (news?.settings.pilot === 'YOU' && !news.end) { // how much thrust is asked for
-    const x = innerWidth / 2 + 250, y = innerHeight - 300, h = 120;
-    ink.fillStyle = '#0c1018c9'; ink.fillRect(x, y, 14, h); ink.fillStyle = '#ffad5c'; ink.fillRect(x, y + h * (1 - stick[2] / 13), 14, h * stick[2] / 13);
+  if (news?.to && !news.end) { // where the arms hold it, and where the person sends it
+    ring(0, 0, news.to[2], 3, '#7fe0b0'); ring(...news.to, 2.2, '#ffad5c'); above();
   }
 }
 
+function above() { // the same from above, turned as the eye is, so that the arrow keys fit
+  const size = 88, cx = innerWidth - 24 - size, cy = innerHeight - 196 - size, flat = Math.hypot(head[10], head[11]) || 1, k = size / 34;
+  const at = (x, y) => { const r = (x * head[4] + y * head[5]) * k, f = (x * head[10] + y * head[11]) / flat * k, far = Math.max(1, Math.hypot(r, f) / (size - 9)); return [cx + r / far, cy - f / far]; };
+  const dot = (p, radius, fill, line) => { ink.beginPath(); ink.arc(...p, radius, 0, 2 * Math.PI); if (fill) { ink.fillStyle = fill; ink.fill(); } if (line) { ink.strokeStyle = line; ink.lineWidth = 3; ink.stroke(); } };
+  const rocket = at(head[1] + head[14], head[2] + head[15]), to = at(news.to[0], news.to[1]), high = Math.max(news.height - news.to[2] + 61, 0), fast = news.speed > Math.max(3, .24 * high);
+  dot([cx, cy], size, '#0c1018d9');
+  ink.beginPath(); for (const [x, y] of [[-23, -6], [-11, -6], [-11, 6], [-23, 6]]) ink.lineTo(...at(x, y)); ink.fillStyle = '#8b93a5'; ink.fill();
+  dot(at(0, 0), 3 * k, null, '#7fe0b0'); ink.beginPath(); ink.moveTo(...rocket); ink.lineTo(...to); ink.strokeStyle = '#ffad5c80'; ink.lineWidth = 2; ink.stroke();
+  dot(rocket, 6, '#fff'); dot(to, 2.2 * k, null, '#ffad5c');
+  ink.font = '700 15px Figtree'; ink.textAlign = 'center'; ink.fillStyle = fast ? '#ff8f7d' : '#7fe0b0'; ink.fillText(fast ? 'Hold W' : 'Good speed', cx, cy + size - 20); ink.textAlign = 'start';
+}
+function ring(x, y, z, size, colour) { // level, at a place in the world
+  const mid = spot(x - head[1], y - head[2], z - head[3]), edge = [];
+  if (!mid) return;
+  for (let i = 0; i <= 40; i++) { const p = spot(x + size * Math.cos(i * Math.PI / 20) - head[1], y + size * Math.sin(i * Math.PI / 20) - head[2], z - head[3]); if (!p) return; edge.push(p); }
+  const least = 7 / Math.max(...edge.map(p => Math.abs(p[0] - mid[0]))); // from far away still to be seen
+  ink.beginPath(); for (const p of edge) ink.lineTo(...(least > 1 ? p.map((v, k) => mid[k] + (v - mid[k]) * least) : p));
+  ink.lineWidth = 6; ink.strokeStyle = '#0c1018a0'; ink.stroke(); ink.lineWidth = 3; ink.strokeStyle = colour; ink.stroke();
+}
+
 // the code
-const PARTS = {step: 'One step', kernel: 'The kernel', futures: 'Futures', think: 'The network', classic: 'Pilot by hand', rays: 'The rays', tower: 'The tower', look: 'The air', plan: 'The plan', plasma: 'The glow', wish: 'A sentence', report: 'The comment'};
+const PARTS = {step: 'One step', kernel: 'The kernel', futures: 'Futures', think: 'The network', classic: 'Pilot by hand', yours: 'Your hands', rays: 'The rays', tower: 'The tower', look: 'The air', plan: 'The plan', plasma: 'The glow', wish: 'A sentence', report: 'The comment'};
 for (const [part, name] of Object.entries(PARTS)) { const b = document.createElement('button'); b.textContent = name; b.dataset.part = part; b.onclick = () => code(part); $('code').querySelector('nav').append(b); }
 { const b = document.createElement('button'); b.textContent = 'Close'; b.onclick = () => $('show').click(); $('code').querySelector('nav').append(b); }
 async function code(part) {
@@ -376,7 +397,7 @@ async function machine() {
     $('machine').textContent = `${now.device || 'GPU starting'}${now.picture ? `: ${now.picture.toFixed(1)} ms a picture` : ''}${now.futures ? `, ${now.futures.toFixed(1)} ms for 4,096 landings` : ''}. Java ${s.java}, page after ${(s.startMillis / 1000).toFixed(2)} s${s.aotCache ? ' with a Leyden AOT cache' : ''}.`;
   } catch { /* the socket tells when the server is gone */ }
 }
-window.__tower = {go, view, look, say, news: () => news, ears: () => ears, where: () => spot(head[14], head[15], head[16])};
+window.__tower = {go, view, look, say, news: () => news, ears: () => ears, eye: () => head, where: () => spot(head[14], head[15], head[16])};
 setInterval(machine, 1500); machine(); connect(); requestAnimationFrame(frame);
 </script>
 </html>
