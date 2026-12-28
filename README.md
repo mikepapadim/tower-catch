@@ -19,7 +19,7 @@ It is all Java, in one process:
 jbang catch@mikepapadim/tower-catch
 ```
 
-Then open http://localhost:8106. You need Linux x86-64, an NVIDIA GPU with its driver, and the CUDA toolkit. TornadoVM comes from Maven Central. The code has a Metal driver for Macs with it, but nobody has tested it there.
+Then open http://localhost:8106. You need Linux x86-64, an NVIDIA GPU with its driver, and the CUDA toolkit. TornadoVM comes from Maven Central. It also runs on Macs with Apple silicon, tested on an M4 Pro.
 `PORT` changes the port. The server listens on localhost only.
 
 The language model is a download of 2.7 GB, and only when you press the button for it. The sliders do the same without it.
