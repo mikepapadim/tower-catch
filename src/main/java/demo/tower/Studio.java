@@ -160,7 +160,8 @@ public class Studio {
         if (yours == (settings.pilot() != Mission.Pilots.YOU)) {
             settings = new Mission.Settings(settings.wind(), settings.from(), settings.gusts(), settings.works(), yours ? Mission.Pilots.YOU : Mission.Pilots.NETWORK);
         }
-        var start = yours ? new Mission.Settings(settings.wind(), settings.from(), settings.gusts(), settings.works(), Mission.Pilots.NETWORK) : settings;
+        // the network brings it with all engines; the dead ones fail when the person takes over, or it could be lost before
+        var start = yours ? new Mission.Settings(settings.wind(), settings.from(), settings.gusts(), Wish.works(0, false), Mission.Pilots.NETWORK) : settings;
         mission = new Mission(brains[ship ? 1 : 0], start, ++seed, ship);
         crew.begin();
         rate = 1;

@@ -9,13 +9,25 @@ unset TORNADOVM_HOME # TornadoVM comes from Maven Central
 
 export PORT="${PORT:-8106}"
 app=target/quarkus-app
+release() { "$1" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.specification.version = \([0-9]*\).*/\1/p'; }
 java="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+feature=$(release "$java" || true)
+if [ "${feature:-0}" -lt 25 ]; then # perhaps another one is installed
+    for home in "$HOME"/.sdkman/candidates/java/2[5-9]* "$HOME"/.jbang/cache/jdks/2[5-9]* /usr/lib/jvm/*2[5-9]*; do
+        found=$([ -x "$home/bin/javac" ] && release "$home/bin/java" || true)
+        if [ "${found:-0}" -ge 25 ]; then
+            export JAVA_HOME="$home"
+            java="$home/bin/java" feature=$found
+            echo "Using the JDK $feature in $home"
+            break
+        fi
+    done
+fi
 # GraalVM turns JVMCI on, and then uses only a part of the cache
 options=(-Xmx8g --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -XX:+UnlockExperimentalVMOptions -XX:+IgnoreUnrecognizedVMOptions -XX:-EnableJVMCI ${JAVA_OPTS:-})
 
-feature=$("$java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.specification.version = //p')
-if [ "${feature%%.*}" -lt 25 ]; then
-    echo "This needs JDK 25 or newer; $java is $feature. Set JAVA_HOME." >&2
+if [ "${feature:-0}" -lt 25 ]; then
+    echo "This needs JDK 25 or newer; $java is ${feature:-missing}. Set JAVA_HOME." >&2
     exit 1
 fi
 if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
