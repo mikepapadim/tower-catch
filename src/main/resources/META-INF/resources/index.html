@@ -36,7 +36,7 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
 #board > div b { display: block; font-size: 25px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; } #board > div span { color: var(--dim); font-size: 14px; }
 #engines { width: 116px; height: 116px; } #engines circle { fill: #ffffff1f; transition: fill .15s; } #engines .on { fill: #ffd9a8; } #engines .x { fill: var(--bad); } #engines .can { cursor: pointer; stroke: #ffffff55; stroke-width: .12; } #engines .can:hover { stroke: #fff; }
 #fuel { height: 5px; border-radius: 5px; background: var(--raised); overflow: hidden; margin-top: 4px; } #fuel i { display: block; height: 100%; background: var(--hot); }
-#views { bottom: 20px; right: 20px; padding: 10px; display: grid; gap: 6px; } #views .row { flex-wrap: nowrap; }
+#views { bottom: 20px; right: 20px; padding: 10px; display: grid; gap: 6px; } #views .row { flex-wrap: nowrap; } #views button { flex: 1 0 auto; padding-inline: 11px; }
 #keys { bottom: 172px; left: 50%; translate: -50%; padding: 11px 18px; text-align: center; } #keys kbd { font: inherit; font-weight: 700; background: var(--raised); border-radius: 6px; padding: 1px 7px; }
 #foot { position: fixed; bottom: 8px; left: 20px; width: 330px; font-size: 12.5px; line-height: 1.35; color: #ffffffb8; text-shadow: 0 0 5px #000; } #foot a { color: inherit; }
 #code { inset: 20px 20px 20px auto; width: min(820px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 10px; z-index: 2; background: #0c1018f5; } #code nav { display: flex; gap: 6px; flex-wrap: wrap; } #code pre { margin: 0; overflow: auto; flex: 1; font: 13px/1.5 ui-monospace, monospace; }
@@ -78,7 +78,7 @@ ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; ma
 </div>
 <div class="glass" id="views">
     <div class="row" id="shots"><button data-shot="AUTO">Follow</button><button data-shot="CHASE">Beside</button><button data-shot="GROUND">Ground</button><button data-shot="TOWER">Tower</button><button data-shot="HULL">Aboard</button></div>
-    <div class="row"><button data-rate="-1">Auto</button><button data-rate="1">1×</button><button data-rate="0.25">¼×</button><button data-rate="0">Pause</button><button id="show" aria-pressed="false">Code</button></div>
+    <div class="row"><button data-rate="-1">Auto</button><button data-rate="1">1×</button><button data-rate="0.25">¼×</button><button data-rate="0">Pause</button><button id="sound" aria-pressed="false" title="Sound on or off (M)">Sound</button><button id="show" aria-pressed="false">Code</button></div>
 </div>
 <div id="foot"><span id="machine"></span><br>Not connected to SpaceX. Stars: <a href="https://codeberg.org/astronexus/hyg" target="_blank" rel="noopener">HYG</a>. Milky Way: <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noopener">NASA</a>.</div>
 <section class="glass" id="code" hidden><nav></nav><pre tabindex="0"></pre></section>
@@ -131,6 +131,7 @@ function hear(now) {
   $('end').hidden = !now.end; $('end').className = now.end === 1 ? 'good' : 'bad';
   $('result').textContent = now.result; $('rival').textContent = now.rival && `The network, from the same place in the same wind: ${now.rival[0].toLowerCase()}${now.rival.slice(1)}`;
   if (!now.end) { commented = false; $('report').hidden = true; } else if (there && !commented) { commented = true; comment().catch(() => { }); }
+  listen(now);
   $('next').textContent = now.ship ? 'From the start' : 'Now the Ship';
   $('keys').hidden = now.settings.pilot !== 'YOU' || !!now.end;
   if (performance.now() - held > 600) { // not while someone moves them
@@ -274,7 +275,7 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); view.near = clamp(vi
 
 // the hands of a person
 const stick = [0, 0, 0], keys = new Set();
-addEventListener('keydown', e => { if (e.target.matches?.('input')) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k)) keys.add(k); if (e.key === 'Escape' && !$('code').hidden) $('show').click(); });
+addEventListener('keydown', e => { if (e.target.matches?.('input')) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k)) keys.add(k); if (k === 'm' && !e.repeat) $('sound').click(); if (e.key === 'Escape' && !$('code').hidden) $('show').click(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 function hands(step) {
   if (news?.settings.pilot !== 'YOU' || news.end) return;
@@ -284,6 +285,37 @@ function hands(step) {
   if (!keys.has('w') && stick[2] < 1) stick[2] = 0;
   say({stick});
 }
+
+// what one would hear: louder with more engines, duller and quieter from far away, and nothing where there is no air. Aboard, the hull carries it
+let ears = null, ended = 0;
+function open() {
+  const at = new AudioContext(), all = at.createGain(), limit = at.createDynamicsCompressor(), noise = at.createBuffer(1, 5 * at.sampleRate, at.sampleRate), wave = noise.getChannelData(0);
+  for (let i = 0, deep = 0; i < wave.length; i++) { const w = Math.random() * 2 - 1; deep = .985 * deep + .12 * w; wave[i] = deep + (Math.random() < .0006 ? 3 * w : 0); } // a rumble, and the crackle of a loud jet
+  const voice = (type, hertz, speed) => {
+    const from = at.createBufferSource(), filter = at.createBiquadFilter(), gain = at.createGain();
+    Object.assign(from, {buffer: noise, loop: true}); from.playbackRate.value = speed; filter.type = type; filter.frequency.value = hertz; gain.gain.value = 0;
+    from.connect(filter).connect(gain).connect(all); from.start(0, Math.random() * 4); return {filter, gain: gain.gain};
+  };
+  all.gain.value = 0; all.connect(limit).connect(at.destination);
+  return {at, all, noise, on: true, fire: voice('lowpass', 400, .8), rush: voice('bandpass', 900, 1.7)};
+}
+function listen(now) {
+  const quiet = !ears?.on || now.rate === '0.0', set = (what, to) => what.setTargetAtTime(to, ears.at.currentTime, .12);
+  if (now.end !== ended) { ended = now.end; if (ended && !quiet) strike(ended === 1); }
+  if (!ears) return;
+  const aboard = now.shot === 'HULL', far = head ? Math.hypot(head[14], head[15], head[16]) : 500, air = Math.exp(-now.height / 8400), near = 150 / (150 + far);
+  const jet = Math.sqrt(clamp(now.thrust / 33, 0, 1)), push = .6 * air * now.speed ** 2; // the last one in pascals
+  set(ears.all.gain, quiet ? 0 : .8);
+  set(ears.fire.gain, jet * Math.max(1.6 * air * near ** .6, aboard ? .5 : 0)); set(ears.fire.filter.frequency, aboard ? 220 : 160 + 1500 * near);
+  set(ears.rush.gain, Math.min(1, push / 25e3) ** .7 * (aboard ? .9 : .5 * near)); set(ears.rush.filter.frequency, 500 + Math.min(1500, now.speed * 2));
+}
+function strike(caught) { // steel on steel, or a dull blow
+  const {at, all, noise} = ears, t = at.currentTime;
+  const ring = (from, loud, long) => { const g = at.createGain(); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(1e-4, t + long); from.connect(g).connect(all); from.start(t); from.stop(t + long); };
+  if (caught) [97, 163, 241, 389, 612].forEach((hertz, i) => { const o = at.createOscillator(); o.frequency.value = hertz; ring(o, .3 / (i + 1), 2.6 - i * .4); });
+  else { const b = at.createBufferSource(); b.buffer = noise; b.playbackRate.value = .4; ring(b, 1.5, 2.5); }
+}
+$('sound').onclick = () => { if (ears) ears.on = !ears.on; else ears = open(); ears.at.resume(); $('sound').ariaPressed = String(ears.on); if (news) listen(news); };
 
 // draw
 let last = performance.now();
@@ -344,7 +376,7 @@ async function machine() {
     $('machine').textContent = `${now.device || 'GPU starting'}${now.picture ? `: ${now.picture.toFixed(1)} ms a picture` : ''}${now.futures ? `, ${now.futures.toFixed(1)} ms for 4,096 landings` : ''}. Java ${s.java}, page after ${(s.startMillis / 1000).toFixed(2)} s${s.aotCache ? ' with a Leyden AOT cache' : ''}.`;
   } catch { /* the socket tells when the server is gone */ }
 }
-window.__tower = {go, view, look, say, news: () => news, where: () => spot(head[14], head[15], head[16])};
+window.__tower = {go, view, look, say, news: () => news, ears: () => ears, where: () => spot(head[14], head[15], head[16])};
 setInterval(machine, 1500); machine(); connect(); requestAnimationFrame(frame);
 </script>
 </html>

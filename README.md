@@ -31,13 +31,14 @@ In a clone of this repository, `./run.sh` starts it with a Leyden [AOT cache](ht
 | The page answers | 0.35 s | 0.16 s |
 | The first picture is there | 1.5 s | 1.2 s |
 
-Median, and best case for the picture: when the driver has to compile the kernels again, it takes about 2.5 s more.
+Median, and best case for the picture: when the driver has to compile the kernels again, it takes about 2.5 s more. That happens more often than it should, because the compiler of TornadoVM 8.3.1 does not write the same kernel in each run; [a fix](https://github.com/beehive-lab/TornadoVM/pull/1540) is in review.
 
 ## On the page
 
 ![The booster in its landing burn with three dead engines, a gust of 27 m/s, and its possible futures](media/page.jpg)
 
 - **Two stages, six places to begin.** The booster is caught 6 and a half minutes after liftoff, like that of Flight 16. The Ship goes to orbit, comes back a day later, glows, falls on its belly, turns upright and is caught too. Dull parts go by faster.
+- **Sound**, if you press the button or `M`. The browser makes it from the numbers of the flight: the thrust, the speed, the distance to the camera and the air in between. From outside, the Ship is almost silent in space; aboard, you hear its engines through the hull.
 - **Make it hard.** Set wind and gusts, click an engine to switch it off, or drag from the rocket to hit it with a gust.
 - **The green lines** are possible futures. Several times a second, the GPU flies the rest of the way 4,096 times, each with other gusts, and the page shows how many end in the arms.
 - **Fly it yourself**, against the network from the same place in the same wind.
